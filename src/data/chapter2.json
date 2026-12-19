@@ -1,0 +1,1446 @@
+{
+  "id": "chapter2",
+  "number": 2,
+  "title": "Mathematics for Computer Graphics",
+  "subtitle": "Coordinate systems, vectors, matrices, homogeneous coordinates, 2D/3D transforms, projections, and eigenvalues",
+  "sourceFile": "Chapter 2 — Mathematics for Computer Graphics.pdf",
+  "summary": {
+    "overview": "Covers the linear algebra, geometry, and coordinate frameworks that power 2D and 3D computer graphics: right-handed vs. left-handed systems, pipeline spaces, points vs. vectors, dot & cross products, matrix operations, homogeneous coordinates, transformation composition, Rodrigues' rotation, view/projection matrices, and eigenvalues/eigenvectors.",
+    "sections": [
+      {
+        "title": "Coordinate Systems & Pipeline Spaces",
+        "points": [
+          "Right-Handed System (OpenGL, Blender): +x right, +y up, +z toward viewer. Left-Handed System (Direct3D, Unity, Unreal): +x right, +y up, +z into screen.",
+          "Pipeline chain (column-vector convention, right-to-left): p_clip = M_proj · M_view · M_model · p_object, followed by perspective divide p_ndc = p_clip / p_clip.w and viewport transform.",
+          "Points use w = 1 (affected by translation); Vectors/directions use w = 0 (invariant under translation). Point − Point = Vector; Point + Vector = Point."
+        ]
+      },
+      {
+        "title": "Vectors, Dot Product & Cross Product",
+        "points": [
+          "Normalization: v̂ = v / |v|. Light direction L = LightPos − SurfacePos.",
+          "Dot product: a · b = |a||b|cosθ. Used for angle, projection (a · b̂)b̂, Lambertian diffuse lighting max(0, N·L), back-face culling, and reflection R = 2(N·L)N − L.",
+          "Cross product (3D): a × b is perpendicular to both a and b, anti-commutative (a × b = −b × a), |a × b| = |a||b|sinθ (parallelogram area; triangle area = ½|e1 × e2|)."
+        ]
+      },
+      {
+        "title": "Matrices, Normals & Homogeneous Coordinates",
+        "points": [
+          "Matrix multiplication is associative (AB)C = A(BC) but NOT commutative (AB ≠ BA). (AB)⁻¹ = B⁻¹A⁻¹ and (AB)ᵀ = BᵀAᵀ.",
+          "Orthogonal matrices (pure rotations/reflections): QᵀQ = I, so Q⁻¹ = Qᵀ. Rotation has det = +1; reflection has det = −1.",
+          "Surface normals under non-uniform scale/shear M must be transformed by the inverse-transpose: N' = (M⁻¹)ᵀ N.",
+          "Homogeneous coordinates unify translation, rotation, scaling, shear, and perspective projection into 3×3 (2D) or 4×4 (3D) matrices."
+        ]
+      },
+      {
+        "title": "Composite, 3D, Projective & Eigen Analysis",
+        "points": [
+          "Standard model order: M_model = T · R · S (scale, then rotate, then translate). Pivot transform about P: T(P) · M · T(−P).",
+          "Euler angles suffer from Gimbal Lock (losing 1 DOF when axes align, e.g., pitch = ±90°). Quaternions q = (cos(θ/2), k sin(θ/2)) avoid gimbal lock and support smooth slerp.",
+          "Transformation hierarchy: Rigid ⊂ Similarity ⊂ Affine ⊂ Projective. Perspective projection divides by w = z/d (or −z in OpenGL), causing foreshortening and vanishing points.",
+          "Eigenvectors satisfy Av = λv and are found via det(A − λI) = 0; they represent invariant directions scaled by λ."
+        ]
+      }
+    ],
+    "formulas": [
+      {
+        "name": "Dot Product & Angle",
+        "latex": "\\mathbf{a} \\cdot \\mathbf{b} = a_1 b_1 + a_2 b_2 + a_3 b_3 = |\\mathbf{a}||\\mathbf{b}|\\cos\\theta",
+        "description": "Measures alignment between two vectors; equals 0 when orthogonal."
+      },
+      {
+        "name": "Reflection Vector",
+        "latex": "\\mathbf{R} = 2(\\mathbf{N} \\cdot \\mathbf{L})\\mathbf{N} - \\mathbf{L}",
+        "description": "Reflects incoming light direction L about unit surface normal N."
+      },
+      {
+        "name": "Normal Transformation",
+        "latex": "\\mathbf{N}' = (M^{-1})^T \\mathbf{N}",
+        "description": "Preserves perpendicularity of surface normals under non-uniform scaling or shear."
+      },
+      {
+        "name": "2D Rotation Matrix",
+        "latex": "R(\\theta) = \\begin{bmatrix} \\cos\\theta & -\\sin\\theta \\\\ \\sin\\theta & \\cos\\theta \\end{bmatrix}",
+        "description": "Counter-clockwise rotation about the origin in 2D."
+      },
+      {
+        "name": "Rodrigues' Rotation Formula",
+        "latex": "\\mathbf{v}' = \\mathbf{v}\\cos\\theta + (\\mathbf{k} \\times \\mathbf{v})\\sin\\theta + \\mathbf{k}(\\mathbf{k} \\cdot \\mathbf{v})(1 - \\cos\\theta)",
+        "description": "Rotates vector v by angle θ about unit axis k passing through the origin."
+      },
+      {
+        "name": "Characteristic Equation",
+        "latex": "\\det(A - \\lambda I) = 0",
+        "description": "Solves for eigenvalues λ of square matrix A."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "ch2-tf-01",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Coordinate Systems",
+      "difficulty": "easy",
+      "question": "OpenGL and Blender use a right-handed coordinate system where +x points right, +y points up, and +z points outward toward the viewer.",
+      "answer": true,
+      "explanation": "True. Right-handed systems (OpenGL, Blender) have +z pointing toward the viewer, whereas left-handed systems (Direct3D, Unity, Unreal) have +z pointing into the screen."
+    },
+    {
+      "id": "ch2-tf-02",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Coordinate Systems",
+      "difficulty": "easy",
+      "question": "A right-handed coordinate system can always be aligned with a left-handed coordinate system using a pure 3D rotation.",
+      "answer": false,
+      "explanation": "False. Right-handed and left-handed systems are mirror images of each other and cannot be rotationally aligned without a reflection."
+    },
+    {
+      "id": "ch2-tf-03",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Points & Vectors",
+      "difficulty": "easy",
+      "question": "In homogeneous coordinates, a 3D direction vector is represented with w = 0 so that translation matrices leave it unchanged.",
+      "answer": true,
+      "explanation": "True. Setting w = 0 zeroes out the translation column (tx, ty, tz) during matrix multiplication while still allowing rotation and scaling."
+    },
+    {
+      "id": "ch2-tf-04",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Points & Vectors",
+      "difficulty": "easy",
+      "question": "Subtracting two points (P2 − P1) yields another point, while adding two points (P1 + P2) is a standard geometric vector.",
+      "answer": false,
+      "explanation": "False. Point − Point = Vector (w = 1 − 1 = 0), whereas Point + Point is not geometrically meaningful in affine space."
+    },
+    {
+      "id": "ch2-tf-05",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Dot Product",
+      "difficulty": "easy",
+      "question": "If the dot product a · b of two non-zero vectors is zero, the vectors are perpendicular (orthogonal).",
+      "answer": true,
+      "explanation": "True. Since a · b = |a||b|cosθ, a · b = 0 implies cosθ = 0, so θ = 90°."
+    },
+    {
+      "id": "ch2-tf-06",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Cross Product",
+      "difficulty": "easy",
+      "question": "The 3D cross product is commutative: a × b = b × a.",
+      "answer": false,
+      "explanation": "False. The cross product is anti-commutative: a × b = −(b × a), and it is also not associative."
+    },
+    {
+      "id": "ch2-tf-07",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Matrix Algebra",
+      "difficulty": "easy",
+      "question": "Matrix multiplication is associative—(AB)C = A(BC)—which allows graphics pipelines to pre-multiply a chain of transformations into a single matrix.",
+      "answer": true,
+      "explanation": "True. Associativity lets us collapse M3 · M2 · M1 into one matrix M and apply it to millions of vertices."
+    },
+    {
+      "id": "ch2-tf-08",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Matrix Algebra",
+      "difficulty": "medium",
+      "question": "The inverse of a product of two invertible matrices satisfies (AB)⁻¹ = A⁻¹B⁻¹.",
+      "answer": false,
+      "explanation": "False. The order reverses: (AB)⁻¹ = B⁻¹A⁻¹."
+    },
+    {
+      "id": "ch2-tf-09",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Orthogonal Matrices",
+      "difficulty": "medium",
+      "question": "For any orthogonal matrix Q (such as a pure rotation matrix), its inverse equals its transpose: Q⁻¹ = Qᵀ.",
+      "answer": true,
+      "explanation": "True. Orthogonal matrices satisfy QᵀQ = I, making inversion trivial via transposition."
+    },
+    {
+      "id": "ch2-tf-10",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Normal Transformation",
+      "difficulty": "medium",
+      "question": "When a mesh undergoes non-uniform scaling by matrix M, its surface normals remain perpendicular to the surface if transformed directly by M.",
+      "answer": false,
+      "explanation": "False. Non-uniform scaling or shear distorts normals if multiplied by M; normals must be transformed by the inverse-transpose (M⁻¹)ᵀ."
+    },
+    {
+      "id": "ch2-tf-11",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "2D Transformations",
+      "difficulty": "medium",
+      "question": "A 2D shear transformation changes angles between lines but preserves area (its determinant is 1).",
+      "answer": true,
+      "explanation": "True. The shear matrix has determinant 1, so it preserves area while slanting angles."
+    },
+    {
+      "id": "ch2-tf-12",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "2D Transformations",
+      "difficulty": "medium",
+      "question": "In 2D, a reflection about the origin (−x, −y) has determinant −1, just like a reflection about the x-axis.",
+      "answer": false,
+      "explanation": "False. Reflection about the origin in 2D is diag(−1, −1), which has det = +1 and is equivalent to a 180° rotation."
+    },
+    {
+      "id": "ch2-tf-13",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Composite Transformations",
+      "difficulty": "easy",
+      "question": "Two 2D rotations about the origin always commute: R(θ₁)R(θ₂) = R(θ₂)R(θ₁).",
+      "answer": true,
+      "explanation": "True. Rotations about the same axis (or any 2D rotations about the origin) commute, as do two translations or uniform scaling with rotation."
+    },
+    {
+      "id": "ch2-tf-14",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "3D Rotations",
+      "difficulty": "easy",
+      "question": "3D rotations about different coordinate axes (e.g., Rx followed by Ry) commute, producing the same final orientation regardless of order.",
+      "answer": false,
+      "explanation": "False. 3D rotations about different axes do not commute."
+    },
+    {
+      "id": "ch2-tf-15",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Euler Angles & Quaternions",
+      "difficulty": "medium",
+      "question": "Quaternions avoid gimbal lock and support smooth spherical linear interpolation (slerp) for 3D animations.",
+      "answer": true,
+      "explanation": "True. Quaternions encode rotation as q = (cos(θ/2), k sin(θ/2)), eliminating gimbal lock and interpolating smoothly."
+    },
+    {
+      "id": "ch2-tf-16",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "3D Rotations",
+      "difficulty": "hard",
+      "question": "Every 3D rotation matrix R has det(R) = +1, and its rotation angle θ satisfies trace(R) = 1 + 2cosθ.",
+      "answer": true,
+      "explanation": "True. By Euler's rotation theorem, every 3D rotation has an axis and angle θ with trace(R) = 1 + 2cosθ."
+    },
+    {
+      "id": "ch2-tf-17",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Affine & Projective",
+      "difficulty": "medium",
+      "question": "Every affine transformation preserves parallel lines, collinearity, and ratios of lengths along a line.",
+      "answer": true,
+      "explanation": "True. Affine maps preserve straight lines, parallelism, and midpoint/segment ratios, though not necessarily lengths or angles."
+    },
+    {
+      "id": "ch2-tf-18",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Affine & Projective",
+      "difficulty": "medium",
+      "question": "Perspective projection is an affine transformation because parallel 3D lines always remain parallel after projection.",
+      "answer": false,
+      "explanation": "False. Perspective projection is a projective transformation (last row ≠ (0,0,0,1)); parallel lines in 3D generally converge to a vanishing point."
+    },
+    {
+      "id": "ch2-tf-19",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Eigenvalues & Eigenvectors",
+      "difficulty": "medium",
+      "question": "An eigenvector of matrix A is a non-zero vector whose direction does not change when A is applied—it is only scaled by λ.",
+      "answer": true,
+      "explanation": "True. By definition, Av = λv, so A only stretches, shrinks, or flips v along its own line."
+    },
+    {
+      "id": "ch2-tf-20",
+      "chapter": 2,
+      "type": "tf",
+      "topic": "Eigenvalues & Eigenvectors",
+      "difficulty": "medium",
+      "question": "If an eigenvalue λ = 0, the corresponding eigenvector is stretched to infinite length.",
+      "answer": false,
+      "explanation": "False. λ = 0 means the transformation collapses that direction to the zero vector (Av = 0)."
+    },
+    {
+      "id": "ch2-mcq-01",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Pipeline Spaces",
+      "difficulty": "easy",
+      "question": "Using column-vector convention, which matrix product transforms an object-space vertex p_object to clip space?",
+      "options": [
+        "p_clip = M_model · M_view · M_proj · p_object",
+        "p_clip = M_proj · M_view · M_model · p_object",
+        "p_clip = M_view · M_proj · M_model · p_object",
+        "p_clip = p_object · M_model · M_view · M_proj"
+      ],
+      "answer": 1,
+      "explanation": "Column-vector products are read right-to-left: M_model places the object in the world, M_view moves to camera space, and M_proj projects to clip space."
+    },
+    {
+      "id": "ch2-mcq-02",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Coordinate Systems",
+      "difficulty": "easy",
+      "question": "Which graphics APIs or engines use a Left-Handed coordinate system (+z pointing into the screen)?",
+      "options": [
+        "OpenGL and Blender",
+        "Direct3D, Unity, and Unreal Engine",
+        "SVG and PostScript",
+        "Vulkan only"
+      ],
+      "answer": 1,
+      "explanation": "Direct3D, Unity, and Unreal Engine use Left-Handed coordinates (+z into screen), while OpenGL and Blender use Right-Handed coordinates."
+    },
+    {
+      "id": "ch2-mcq-03",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Points & Vectors",
+      "difficulty": "easy",
+      "question": "Which homogeneous tuple represents the exact same 2D Cartesian point as (2, 3, 1)?",
+      "options": [
+        "(4, 6, 1)",
+        "(4, 6, 2)",
+        "(2, 3, 0)",
+        "(6, 9, 2)"
+      ],
+      "answer": 1,
+      "explanation": "In homogeneous coordinates, (x, y, w) maps to (x/w, y/w). Dividing (4, 6, 2) by w=2 gives (2, 3)."
+    },
+    {
+      "id": "ch2-mcq-04",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Dot Product",
+      "difficulty": "easy",
+      "question": "If the dot product between two vectors satisfies a · b < 0, what can you conclude about the angle θ between them?",
+      "options": [
+        "θ = 0° (parallel)",
+        "θ < 90° (acute)",
+        "θ = 90° (orthogonal)",
+        "θ > 90° (obtuse)"
+      ],
+      "answer": 3,
+      "explanation": "Since a · b = |a||b|cosθ, a negative dot product means cosθ < 0, so θ > 90°."
+    },
+    {
+      "id": "ch2-mcq-05",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Dot Product",
+      "difficulty": "medium",
+      "question": "In Lambertian diffuse lighting, the light intensity is proportional to which expression (given unit normal N and unit light direction L)?",
+      "options": [
+        "N × L",
+        "max(0, N · L)",
+        "1 / (N · L)",
+        "|N − L|"
+      ],
+      "answer": 1,
+      "explanation": "Lambert's cosine law uses max(0, N · L) so surfaces facing away from the light receive 0 diffuse light."
+    },
+    {
+      "id": "ch2-mcq-06",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Cross Product",
+      "difficulty": "easy",
+      "question": "What does the magnitude |a × b| represent geometrically?",
+      "options": [
+        "The length of the projection of a onto b",
+        "The cosine of the angle between a and b",
+        "The area of the parallelogram spanned by a and b",
+        "The volume of the cube formed by a and b"
+      ],
+      "answer": 2,
+      "explanation": "|a × b| = |a||b|sinθ equals the area of the parallelogram spanned by a and b (and twice the triangle area)."
+    },
+    {
+      "id": "ch2-mcq-07",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Cross Product",
+      "difficulty": "medium",
+      "question": "For two parallel vectors a and b, what is a × b?",
+      "options": [
+        "A unit vector perpendicular to both",
+        "The zero vector (0, 0, 0)",
+        "a · b",
+        "|a| + |b|"
+      ],
+      "answer": 1,
+      "explanation": "Since sin(0°) = 0 and sin(180°) = 0, the cross product of parallel vectors is the zero vector."
+    },
+    {
+      "id": "ch2-mcq-08",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Matrix Algebra",
+      "difficulty": "easy",
+      "question": "When is a square matrix A invertible (i.e., A⁻¹ exists)?",
+      "options": [
+        "Only when A is diagonal",
+        "When det(A) ≠ 0",
+        "When det(A) = 0",
+        "Only when A is symmetric"
+      ],
+      "answer": 1,
+      "explanation": "A matrix has an inverse if and only if its determinant is non-zero; det(A) = 0 means it collapses space."
+    },
+    {
+      "id": "ch2-mcq-09",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Determinant",
+      "difficulty": "medium",
+      "question": "What does a negative determinant det(M) < 0 indicate geometrically about transformation M?",
+      "options": [
+        "It shrinks all lengths to zero",
+        "It is a pure translation",
+        "It reverses orientation (includes a reflection)",
+        "It is the identity matrix"
+      ],
+      "answer": 2,
+      "explanation": "|det(M)| scales area/volume, while a negative sign indicates orientation reversal (reflection)."
+    },
+    {
+      "id": "ch2-mcq-10",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Normal Transformation",
+      "difficulty": "medium",
+      "question": "Which matrix correctly transforms surface normal vectors N when vertices are transformed by an invertible 3×3 matrix M?",
+      "options": [
+        "M",
+        "Mᵀ",
+        "(M⁻¹)ᵀ",
+        "M⁻¹"
+      ],
+      "answer": 2,
+      "explanation": "Transforming normals by (M⁻¹)ᵀ preserves N' · t' = 0 even under non-uniform scaling and shear."
+    },
+    {
+      "id": "ch2-mcq-11",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "2D Transformations",
+      "difficulty": "easy",
+      "question": "Which 2×2 matrix reflects a 2D point across the line y = x?",
+      "options": [
+        "[[1, 0], [0, -1]]",
+        "[[-1, 0], [0, 1]]",
+        "[[0, 1], [1, 0]]",
+        "[[-1, 0], [0, -1]]"
+      ],
+      "answer": 2,
+      "explanation": "Swapping x and y via [[0, 1], [1, 0]] maps (x, y) to (y, x), reflecting across y = x."
+    },
+    {
+      "id": "ch2-mcq-12",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "2D Transformations",
+      "difficulty": "medium",
+      "question": "What do the columns of a 2×2 linear transformation matrix M represent?",
+      "options": [
+        "The eigenvalues of M",
+        "The transformed positions of the standard basis vectors (1, 0) and (0, 1)",
+        "The translation offsets (tx, ty)",
+        "The inverse of the determinant"
+      ],
+      "answer": 1,
+      "explanation": "Column 1 is M(1,0) and Column 2 is M(0,1), which lets you write down any linear transformation matrix directly."
+    },
+    {
+      "id": "ch2-mcq-13",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Composite Transformations",
+      "difficulty": "easy",
+      "question": "What is the standard matrix order to scale (S), rotate (R), and translate (T) a 3D model into world space?",
+      "options": [
+        "M_model = S · R · T",
+        "M_model = T · R · S",
+        "M_model = R · T · S",
+        "M_model = T · S · R"
+      ],
+      "answer": 1,
+      "explanation": "Reading right-to-left: scale at origin (S), rotate at origin (R), then translate into world position (T) gives M = T · R · S."
+    },
+    {
+      "id": "ch2-mcq-14",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Composite Transformations",
+      "difficulty": "medium",
+      "question": "To rotate an object by angle θ around an arbitrary pivot point P = (px, py), which composite matrix is used?",
+      "options": [
+        "T(−P) · R(θ) · T(P)",
+        "T(P) · R(θ) · T(−P)",
+        "R(θ) · T(P) · T(−P)",
+        "T(P) · T(−P) · R(θ)"
+      ],
+      "answer": 1,
+      "explanation": "First translate P to the origin T(−P), then rotate R(θ), then translate back T(P): M = T(P) · R(θ) · T(−P)."
+    },
+    {
+      "id": "ch2-mcq-15",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Composite Transformations",
+      "difficulty": "medium",
+      "question": "Which pair of transformations always commutes?",
+      "options": [
+        "Translation and Rotation about the origin",
+        "Non-uniform Scaling and Rotation",
+        "Uniform Scaling and any Rotation",
+        "Shear in x and Rotation by 45°"
+      ],
+      "answer": 2,
+      "explanation": "Uniform scaling S(s, s) = sI commutes with any matrix, including rotations."
+    },
+    {
+      "id": "ch2-mcq-16",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "3D Transformations",
+      "difficulty": "medium",
+      "question": "In a right-handed system, rotating a point around the y-axis by θ leaves which coordinate unchanged?",
+      "options": [
+        "x",
+        "y",
+        "z",
+        "All three change"
+      ],
+      "answer": 1,
+      "explanation": "Rotating around the y-axis keeps y fixed and rotates x and z."
+    },
+    {
+      "id": "ch2-mcq-17",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Euler Angles",
+      "difficulty": "medium",
+      "question": "What is 'gimbal lock' in Euler-angle rotations?",
+      "options": [
+        "When the GPU runs out of VRAM for rotation matrices",
+        "When two rotation axes align at a specific angle (e.g., pitch = ±90°), losing one degree of rotational freedom",
+        "When a quaternion's length becomes 1",
+        "When det(R) = +1"
+      ],
+      "answer": 1,
+      "explanation": "Gimbal lock occurs when two of the three Euler rotation axes align, collapsing a degree of freedom."
+    },
+    {
+      "id": "ch2-mcq-18",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Camera Transformation",
+      "difficulty": "medium",
+      "question": "Given camera eye E, target C, and up hint U, how is the orthonormal camera basis (f, r, u) constructed?",
+      "options": [
+        "f = normalize(C − E), r = normalize(f × U), u = r × f",
+        "f = normalize(E + C), r = U, u = f · r",
+        "f = U, r = C − E, u = r + f",
+        "f = normalize(C − E), r = normalize(f · U), u = r − f"
+      ],
+      "answer": 0,
+      "explanation": "Forward f = normalize(C−E), right r = normalize(f×U), and true up u = r×f form the orthonormal camera frame."
+    },
+    {
+      "id": "ch2-mcq-19",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Camera Transformation",
+      "difficulty": "medium",
+      "question": "What is the relationship between the view matrix M_view and the camera's own world model matrix?",
+      "options": [
+        "M_view is the square of the camera's model matrix",
+        "M_view is the inverse of the camera's own placement (model) matrix",
+        "M_view is always the identity matrix",
+        "M_view is the projection matrix"
+      ],
+      "answer": 1,
+      "explanation": "Moving the world relative to the camera is the exact inverse of placing the camera in the world."
+    },
+    {
+      "id": "ch2-mcq-20",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Transformation Hierarchy",
+      "difficulty": "easy",
+      "question": "Which transformation class hierarchy is ordered from most restrictive (preserves most properties) to most general?",
+      "options": [
+        "Projective ⊂ Affine ⊂ Similarity ⊂ Rigid",
+        "Rigid ⊂ Similarity ⊂ Affine ⊂ Projective",
+        "Affine ⊂ Rigid ⊂ Projective ⊂ Similarity",
+        "Similarity ⊂ Rigid ⊂ Affine ⊂ Projective"
+      ],
+      "answer": 1,
+      "explanation": "Rigid (rotation+translation) ⊂ Similarity (+uniform scale) ⊂ Affine (+shear/non-uniform scale) ⊂ Projective."
+    },
+    {
+      "id": "ch2-mcq-21",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Transformation Hierarchy",
+      "difficulty": "medium",
+      "question": "Which geometric property is preserved by Rigid transformations AND Similarity transformations, but NOT generally by Affine transformations?",
+      "options": [
+        "Straightness of lines",
+        "Parallelism of lines",
+        "Angles between lines",
+        "Collinearity"
+      ],
+      "answer": 2,
+      "explanation": "Shear and non-uniform scaling (affine) distort angles, whereas rigid and similarity transforms preserve angles."
+    },
+    {
+      "id": "ch2-mcq-22",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Projective Transformations",
+      "difficulty": "medium",
+      "question": "In the OpenGL-style perspective projection matrix, what does the last row (0, 0, −1, 0) accomplish?",
+      "options": [
+        "It translates the camera to (0, 0, −1)",
+        "It copies −z into the homogeneous w coordinate so the perspective divide produces 1/depth foreshortening",
+        "It reflects the image across the x-axis",
+        "It normalizes surface normals"
+      ],
+      "answer": 1,
+      "explanation": "Copying −z into w makes dividing by w scale x and y inversely with depth."
+    },
+    {
+      "id": "ch2-mcq-23",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Projective Transformations",
+      "difficulty": "easy",
+      "question": "What visual phenomenon causes parallel 3D lines (like railway tracks) to meet at a single point in a perspective image?",
+      "options": [
+        "Gimbal lock",
+        "Vanishing point convergence",
+        "Orthogonalization",
+        "Shear"
+      ],
+      "answer": 1,
+      "explanation": "Under perspective projection, parallel lines in depth converge to a vanishing point as depth approaches infinity."
+    },
+    {
+      "id": "ch2-mcq-24",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Linear vs Affine",
+      "difficulty": "easy",
+      "question": "Which transformation always keeps the origin (0, 0) fixed?",
+      "options": [
+        "Translation by (5, 2)",
+        "Any linear transformation L(p) = Mp",
+        "Perspective projection onto z = d",
+        "Affine transformation p' = Ap + t with t ≠ 0"
+      ],
+      "answer": 1,
+      "explanation": "Any linear map satisfies L(0) = M·0 = 0, so it always fixes the origin."
+    },
+    {
+      "id": "ch2-mcq-25",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Eigenvalues & Eigenvectors",
+      "difficulty": "medium",
+      "question": "How are the eigenvalues λ of a square matrix A found?",
+      "options": [
+        "By computing A + Aᵀ = 0",
+        "By solving the characteristic equation det(A − λI) = 0",
+        "By taking the cross product of the rows of A",
+        "By setting trace(A) = 1"
+      ],
+      "answer": 1,
+      "explanation": "Non-zero solutions to (A − λI)v = 0 exist only when det(A − λI) = 0."
+    },
+    {
+      "id": "ch2-mcq-26",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Eigenvalues & Eigenvectors",
+      "difficulty": "medium",
+      "question": "In computer graphics, what are eigenvalues and eigenvectors commonly used for?",
+      "options": [
+        "Mesh analysis, compression, and computing tight oriented bounding volumes (PCA)",
+        "Converting RGB to CMYK",
+        "Swapping front and back framebuffers",
+        "Generating SVG XML tags"
+      ],
+      "answer": 0,
+      "explanation": "Section 2.1 notes that eigenvalues and eigenvectors are used for mesh analysis, compression, and bounding volumes."
+    },
+    {
+      "id": "ch2-mcq-27",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Eigenvalues & Eigenvectors",
+      "difficulty": "easy",
+      "question": "If an eigenvector v has eigenvalue λ = −2, what happens to v when A is applied?",
+      "options": [
+        "It rotates by 90°",
+        "It flips to the opposite direction and doubles in length",
+        "It shrinks to half its length in the same direction",
+        "It collapses to the origin"
+      ],
+      "answer": 1,
+      "explanation": "Negative λ flips the vector's direction, and |λ| = 2 doubles its length."
+    },
+    {
+      "id": "ch2-mcq-28",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Parametric Lines",
+      "difficulty": "easy",
+      "question": "Which parametric equation represents the line segment from point A to point B for 0 ≤ t ≤ 1?",
+      "options": [
+        "P(t) = A + t(B − A)",
+        "P(t) = A × B + t",
+        "P(t) = (A · B) t",
+        "P(t) = tA + tB"
+      ],
+      "answer": 0,
+      "explanation": "P(t) = A + t(B − A) = (1 − t)A + tB linearly interpolates from A (at t=0) to B (at t=1)."
+    },
+    {
+      "id": "ch2-mcq-29",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Rodrigues' Formula",
+      "difficulty": "hard",
+      "question": "In Rodrigues' rotation formula v' = v cosθ + (k × v) sinθ + k(k · v)(1 − cosθ), which term represents the component of v parallel to the axis k that remains unchanged?",
+      "options": [
+        "v cosθ",
+        "(k × v) sinθ",
+        "k(k · v)",
+        "(k · v) sinθ"
+      ],
+      "answer": 2,
+      "explanation": "The projection of v onto unit axis k is k(k · v), which does not rotate."
+    },
+    {
+      "id": "ch2-mcq-30",
+      "chapter": 2,
+      "type": "mcq",
+      "topic": "Winding Order",
+      "difficulty": "medium",
+      "question": "For a triangle with vertices P₀, P₁, P₂ listed counter-clockwise as seen from +z, how does its normal N = (P₁ − P₀) × (P₂ − P₀) point?",
+      "options": [
+        "Away from the viewer (−z)",
+        "Toward the viewer (+z)",
+        "Parallel to the x-axis",
+        "It is always the zero vector"
+      ],
+      "answer": 1,
+      "explanation": "By the right-hand rule, counter-clockwise winding yields a normal pointing toward the viewer (+z)."
+    },
+    {
+      "id": "ch2-fill-01",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Vectors",
+      "difficulty": "easy",
+      "question": "Scaling a vector to have length 1 by dividing by its magnitude $\\hat{\\mathbf{v}} = \\mathbf{v} / |\\mathbf{v}|$ is called ________.",
+      "answer": "normalization",
+      "acceptedAnswers": ["normalization", "normalisation", "normalizing", "normalising"],
+      "explanation": "Normalization produces a unit vector of length 1."
+    },
+    {
+      "id": "ch2-fill-02",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Homogeneous Coordinates",
+      "difficulty": "easy",
+      "question": "In 3D homogeneous coordinates $(x, y, z, w)^T$, a spatial point uses $w = 1$, whereas a direction vector uses $w =$ ________.",
+      "answer": "0",
+      "acceptedAnswers": ["0", "zero"],
+      "explanation": "Vectors use w = 0 so they are unaffected by translation."
+    },
+    {
+      "id": "ch2-fill-03",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Dot Product",
+      "difficulty": "easy",
+      "question": "The vector operation $\\mathbf{a} \\cdot \\mathbf{b} = |\\mathbf{a}||\\mathbf{b}|\\cos\\theta$ is called the ________ product (or scalar/inner product).",
+      "answer": "dot",
+      "acceptedAnswers": ["dot", "dot product", "scalar", "inner"],
+      "explanation": "The dot product returns a scalar proportional to cosθ."
+    },
+    {
+      "id": "ch2-fill-04",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Cross Product",
+      "difficulty": "easy",
+      "question": "The 3D operation $\\mathbf{a} \\times \\mathbf{b}$ produces a vector ________ to both $\\mathbf{a}$ and $\\mathbf{b}$.",
+      "answer": "perpendicular",
+      "acceptedAnswers": ["perpendicular", "orthogonal", "normal"],
+      "explanation": "The cross product is orthogonal to the plane spanned by a and b."
+    },
+    {
+      "id": "ch2-fill-05",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Matrix Algebra",
+      "difficulty": "easy",
+      "question": "The ________ matrix $I$ has 1s on the main diagonal and 0s elsewhere, leaving any vector unchanged ($I\\mathbf{v} = \\mathbf{v}$).",
+      "answer": "identity",
+      "acceptedAnswers": ["identity", "identity matrix"],
+      "explanation": "The identity matrix is the multiplicative neutral element."
+    },
+    {
+      "id": "ch2-fill-06",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Orthogonal Matrices",
+      "difficulty": "medium",
+      "question": "A square matrix whose columns are mutually perpendicular unit vectors ($Q^T Q = I$) is called an ________ matrix.",
+      "answer": "orthogonal",
+      "acceptedAnswers": ["orthogonal", "orthonormal"],
+      "explanation": "An orthogonal matrix satisfies Q⁻¹ = Qᵀ."
+    },
+    {
+      "id": "ch2-fill-07",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Normal Transformation",
+      "difficulty": "medium",
+      "question": "If vertices are transformed by matrix $M$, surface normals must be transformed by the ________ matrix $(M^{-1})^T$.",
+      "answer": "inverse-transpose",
+      "acceptedAnswers": ["inverse-transpose", "inverse transpose"],
+      "explanation": "The inverse-transpose (M⁻¹)ᵀ preserves orthogonality with tangent vectors."
+    },
+    {
+      "id": "ch2-fill-08",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "2D Transformations",
+      "difficulty": "easy",
+      "question": "A ________ transformation slides layers of an object parallel to an axis in proportion to the distance from that axis (used for italic text).",
+      "answer": "shear",
+      "acceptedAnswers": ["shear", "shearing"],
+      "explanation": "Shear transforms (x, y) to (x + shx·y, y) or (x, y + shy·x)."
+    },
+    {
+      "id": "ch2-fill-09",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "3D Rotations",
+      "difficulty": "medium",
+      "question": "The loss of one degree of rotational freedom when two Euler rotation axes align (e.g., at pitch = $\\pm 90^\\circ$) is called ________.",
+      "answer": "gimbal lock",
+      "acceptedAnswers": ["gimbal lock"],
+      "explanation": "Gimbal lock is a well-known limitation of Euler angles."
+    },
+    {
+      "id": "ch2-fill-10",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "3D Rotations",
+      "difficulty": "medium",
+      "question": "Four-component rotations $q = (\\cos\\frac{\\theta}{2}, \\mathbf{k}\\sin\\frac{\\theta}{2})$ that avoid gimbal lock and support slerp are called ________.",
+      "answer": "quaternions",
+      "acceptedAnswers": ["quaternions", "quaternion"],
+      "explanation": "Quaternions represent 3D rotations compactly without gimbal lock."
+    },
+    {
+      "id": "ch2-fill-11",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "3D Rotations",
+      "difficulty": "medium",
+      "question": "Rotating a vector $\\mathbf{v}$ by angle $\\theta$ about an arbitrary unit axis $\\mathbf{k}$ through the origin is computed using ________ formula.",
+      "answer": "Rodrigues'",
+      "acceptedAnswers": ["rodrigues", "rodrigues'", "rodrigues's"],
+      "explanation": "Rodrigues' rotation formula computes arbitrary-axis rotation in one step."
+    },
+    {
+      "id": "ch2-fill-12",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Affine Transformations",
+      "difficulty": "easy",
+      "question": "An ________ transformation is a linear transformation followed by a translation: $\\mathbf{p}' = A\\mathbf{p} + \\mathbf{t}$.",
+      "answer": "affine",
+      "acceptedAnswers": ["affine"],
+      "explanation": "Affine transformations have bottom row (0, 0, 0, 1) in 4×4 homogeneous form."
+    },
+    {
+      "id": "ch2-fill-13",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Projective Transformations",
+      "difficulty": "easy",
+      "question": "The visual effect in perspective projection where farther objects appear smaller than closer objects of the same size is called perspective ________.",
+      "answer": "foreshortening",
+      "acceptedAnswers": ["foreshortening"],
+      "explanation": "Perspective foreshortening comes from dividing x and y by depth (w)."
+    },
+    {
+      "id": "ch2-fill-14",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Projective Transformations",
+      "difficulty": "easy",
+      "question": "In perspective projection, parallel 3D lines that recede in depth appear to converge at a ________ point.",
+      "answer": "vanishing",
+      "acceptedAnswers": ["vanishing", "vanishing point"],
+      "explanation": "Parallel lines not parallel to the image plane meet at a vanishing point."
+    },
+    {
+      "id": "ch2-fill-15",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Coordinate Systems",
+      "difficulty": "easy",
+      "question": "In OpenGL's camera (view) space, the camera sits at the origin looking down the ________ axis.",
+      "answer": "-z",
+      "acceptedAnswers": ["-z", "negative z", "−z", "-z axis", "negative z-axis"],
+      "explanation": "In OpenGL's right-handed camera space, the camera looks down −z."
+    },
+    {
+      "id": "ch2-fill-16",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Coordinate Systems",
+      "difficulty": "medium",
+      "question": "After perspective division, Normalized Device Coordinates (NDC) in OpenGL lie in the cube range ________ along each axis.",
+      "answer": "[-1, 1]",
+      "acceptedAnswers": ["[-1, 1]", "[-1,1]", "-1 to 1"],
+      "explanation": "OpenGL NDC spans [−1, 1] in x, y, and z."
+    },
+    {
+      "id": "ch2-fill-17",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Eigenvalues & Eigenvectors",
+      "difficulty": "medium",
+      "question": "The equation $\\det(A - \\lambda I) = 0$ used to find eigenvalues is called the ________ equation.",
+      "answer": "characteristic",
+      "acceptedAnswers": ["characteristic", "characteristic equation"],
+      "explanation": "Solving the characteristic equation yields the eigenvalues λ."
+    },
+    {
+      "id": "ch2-fill-18",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Matrix Algebra",
+      "difficulty": "easy",
+      "question": "Swapping the rows and columns of a matrix $A$ produces its ________ $A^T$.",
+      "answer": "transpose",
+      "acceptedAnswers": ["transpose"],
+      "explanation": "The transpose satisfies (Aᵀ)[i][j] = A[j][i]."
+    },
+    {
+      "id": "ch2-fill-19",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Composite Transformations",
+      "difficulty": "easy",
+      "question": "For placing a 3D object into the world, the standard model matrix order is $M_{\\text{model}} =$ ________ (three words/letters: T, R, S).",
+      "answer": "T · R · S",
+      "acceptedAnswers": ["t · r · s", "t*r*s", "trs", "translate rotate scale", "t r s"],
+      "explanation": "Scale first, then rotate, then translate: M_model = T · R · S."
+    },
+    {
+      "id": "ch2-fill-20",
+      "chapter": 2,
+      "type": "fill",
+      "topic": "Back-face Culling",
+      "difficulty": "medium",
+      "question": "Using a vector $\\mathbf{V}$ pointing from the viewer to a triangle and outward normal $\\mathbf{N}$, the triangle faces away from the viewer and can be culled if $\\mathbf{N} \\cdot \\mathbf{V}$ is ________ ($> 0$ or $< 0$).",
+      "answer": "> 0",
+      "acceptedAnswers": ["> 0", "positive", ">0"],
+      "explanation": "If V points from viewer to triangle and N·V > 0, the normal points away from the viewer."
+    },
+    {
+      "id": "ch2-calc-01",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Vector Normalization",
+      "difficulty": "easy",
+      "question": "Normalize the vector $\\mathbf{v} = (3, 4, 0)$ to a unit vector $\\hat{\\mathbf{v}}$.",
+      "answer": "(0.6, 0.8, 0)",
+      "acceptedAnswers": ["(0.6, 0.8, 0)", "(3/5, 4/5, 0)", "0.6, 0.8, 0"],
+      "steps": [
+        "Compute magnitude: $|\\mathbf{v}| = \\sqrt{3^2 + 4^2 + 0^2} = \\sqrt{9 + 16} = 5$.",
+        "Divide each component by 5: $\\hat{\\mathbf{v}} = (3/5, 4/5, 0/5) = (0.6, 0.8, 0)$."
+      ],
+      "explanation": "Dividing (3, 4, 0) by its length 5 gives (0.6, 0.8, 0)."
+    },
+    {
+      "id": "ch2-calc-02",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Vector Normalization",
+      "difficulty": "easy",
+      "question": "Compute the magnitude $|\\mathbf{v}|$ of $\\mathbf{v} = (2, -3, 6)$ and write the unit vector $\\hat{\\mathbf{v}}$ as fractions.",
+      "answer": "(2/7, -3/7, 6/7)",
+      "acceptedAnswers": ["(2/7, -3/7, 6/7)", "2/7, -3/7, 6/7"],
+      "steps": [
+        "$|\\mathbf{v}| = \\sqrt{2^2 + (-3)^2 + 6^2} = \\sqrt{4 + 9 + 36} = \\sqrt{49} = 7$.",
+        "$\\hat{\\mathbf{v}} = (2/7, -3/7, 6/7)$."
+      ],
+      "explanation": "The vector has length 7, so dividing by 7 gives (2/7, -3/7, 6/7)."
+    },
+    {
+      "id": "ch2-calc-03",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Vector Operations",
+      "difficulty": "easy",
+      "question": "Given a surface point $P = (2, 1, 4)$ and a light at $L_{\\text{pos}} = (5, 5, 4)$, find the unnormalized light direction vector $\\mathbf{L} = L_{\\text{pos}} - P$ and its normalized form $\\hat{\\mathbf{L}}$.",
+      "answer": "(0.6, 0.8, 0)",
+      "acceptedAnswers": ["(0.6, 0.8, 0)", "(3/5, 4/5, 0)", "0.6, 0.8, 0"],
+      "steps": [
+        "$\\mathbf{L} = (5-2, 5-1, 4-4) = (3, 4, 0)$.",
+        "$|\\mathbf{L}| = \\sqrt{3^2 + 4^2 + 0^2} = 5$.",
+        "$\\hat{\\mathbf{L}} = (3/5, 4/5, 0) = (0.6, 0.8, 0)$."
+      ],
+      "explanation": "Subtract SurfacePos from LightPos to get (3, 4, 0), then divide by 5."
+    },
+    {
+      "id": "ch2-calc-04",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Parametric Lines",
+      "difficulty": "easy",
+      "question": "Given $A = (2, 4)$ and $B = (10, 8)$, find the point $P(t)$ on the line segment at $t = 0.25$ using $P(t) = A + t(B - A)$.",
+      "answer": "(4, 5)",
+      "acceptedAnswers": ["(4, 5)", "4, 5"],
+      "steps": [
+        "$B - A = (10 - 2, 8 - 4) = (8, 4)$.",
+        "$P(0.25) = (2, 4) + 0.25(8, 4) = (2, 4) + (2, 1) = (4, 5)$."
+      ],
+      "explanation": "At t = 0.25, the point is 25% of the way from (2,4) to (10,8), which is (4,5)."
+    },
+    {
+      "id": "ch2-calc-05",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Dot Product",
+      "difficulty": "easy",
+      "question": "Compute the dot product $\\mathbf{a} \\cdot \\mathbf{b}$ for $\\mathbf{a} = (1, 2, 3)$ and $\\mathbf{b} = (4, 5, 6)$.",
+      "answer": "32",
+      "acceptedAnswers": ["32"],
+      "steps": [
+        "$\\mathbf{a} \\cdot \\mathbf{b} = (1)(4) + (2)(5) + (3)(6) = 4 + 10 + 18 = 32$."
+      ],
+      "explanation": "Sum of component-wise products: 4 + 10 + 18 = 32."
+    },
+    {
+      "id": "ch2-calc-06",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Dot Product",
+      "difficulty": "easy",
+      "question": "Find the angle $\\theta$ (in degrees) between $\\mathbf{a} = (1, 0)$ and $\\mathbf{b} = (1, 1)$.",
+      "answer": "45°",
+      "acceptedAnswers": ["45°", "45", "45 deg", "45 degrees"],
+      "steps": [
+        "$\\mathbf{a} \\cdot \\mathbf{b} = 1(1) + 0(1) = 1$.",
+        "$|\\mathbf{a}| = 1$, $|\\mathbf{b}| = \\sqrt{1^2 + 1^2} = \\sqrt{2}$.",
+        "$\\cos\\theta = \\frac{1}{1 \\cdot \\sqrt{2}} = \\frac{1}{\\sqrt{2}} \\implies \\theta = 45^\\circ$."
+      ],
+      "explanation": "cosθ = 1/√2 gives θ = 45°."
+    },
+    {
+      "id": "ch2-calc-07",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Dot Product",
+      "difficulty": "medium",
+      "question": "Project $\\mathbf{a} = (3, 4)$ onto the unit vector $\\hat{\\mathbf{b}} = (1, 0)$. What is the projected vector?",
+      "answer": "(3, 0)",
+      "acceptedAnswers": ["(3, 0)", "3, 0"],
+      "steps": [
+        "Scalar projection: $\\mathbf{a} \\cdot \\hat{\\mathbf{b}} = 3(1) + 4(0) = 3$.",
+        "Projected vector: $(\\mathbf{a} \\cdot \\hat{\\mathbf{b}})\\hat{\\mathbf{b}} = 3(1, 0) = (3, 0)$."
+      ],
+      "explanation": "The projection onto the x-axis is (3, 0)."
+    },
+    {
+      "id": "ch2-calc-08",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Reflection Vector",
+      "difficulty": "medium",
+      "question": "Using $\\mathbf{R} = 2(\\mathbf{N} \\cdot \\mathbf{L})\\mathbf{N} - \\mathbf{L}$, compute the reflection of $\\mathbf{L} = (1, 1, 0)$ about unit normal $\\mathbf{N} = (0, 1, 0)$.",
+      "answer": "(-1, 1, 0)",
+      "acceptedAnswers": ["(-1, 1, 0)", "-1, 1, 0"],
+      "steps": [
+        "$\\mathbf{N} \\cdot \\mathbf{L} = 0(1) + 1(1) + 0(0) = 1$.",
+        "$\\mathbf{R} = 2(1)(0, 1, 0) - (1, 1, 0) = (0, 2, 0) - (1, 1, 0) = (-1, 1, 0)$."
+      ],
+      "explanation": "Reflecting across the floor normal (0,1,0) flips the x-component and preserves y."
+    },
+    {
+      "id": "ch2-calc-09",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Cross Product",
+      "difficulty": "medium",
+      "question": "Compute the cross product $\\mathbf{a} \\times \\mathbf{b}$ for $\\mathbf{a} = (1, 2, 3)$ and $\\mathbf{b} = (4, 5, 6)$.",
+      "answer": "(-3, 6, -3)",
+      "acceptedAnswers": ["(-3, 6, -3)", "-3, 6, -3"],
+      "steps": [
+        "$x = 2(6) - 3(5) = 12 - 15 = -3$.",
+        "$y = 3(4) - 1(6) = 12 - 6 = 6$.",
+        "$z = 1(5) - 2(4) = 5 - 8 = -3$.",
+        "Result: $(-3, 6, -3)$."
+      ],
+      "explanation": "Using (a2b3−a3b2, a3b1−a1b3, a1b2−a2b1) yields (−3, 6, −3)."
+    },
+    {
+      "id": "ch2-calc-10",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Cross Product",
+      "difficulty": "medium",
+      "question": "A triangle has vertices $P_0 = (0, 0, 0)$, $P_1 = (3, 0, 0)$, and $P_2 = (0, 4, 0)$. Find its area using $\\frac{1}{2}|(\\mathbf{P}_1 - \\mathbf{P}_0) \\times (\\mathbf{P}_2 - \\mathbf{P}_0)|$.",
+      "answer": "6",
+      "acceptedAnswers": ["6", "6.0"],
+      "steps": [
+        "$\\mathbf{e}_1 = P_1 - P_0 = (3, 0, 0)$, $\\mathbf{e}_2 = P_2 - P_0 = (0, 4, 0)$.",
+        "$\\mathbf{e}_1 \\times \\mathbf{e}_2 = (0, 0, 12)$.",
+        "$\\text{Area} = \\frac{1}{2} |(0, 0, 12)| = \\frac{1}{2}(12) = 6$."
+      ],
+      "explanation": "The cross product has magnitude 12, so the triangle area is 6."
+    },
+    {
+      "id": "ch2-calc-11",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Matrix Multiplication",
+      "difficulty": "easy",
+      "question": "Multiply $A = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}$ and $B = \\begin{bmatrix} 0 & 1 \\\\ 1 & 0 \\end{bmatrix}$ to find $AB$.",
+      "answer": "[[2, 1], [4, 3]]",
+      "acceptedAnswers": ["[[2, 1], [4, 3]]", "[[2,1],[4,3]]", "2 1; 4 3"],
+      "steps": [
+        "Row 1: $(1\\cdot 0 + 2\\cdot 1,\\; 1\\cdot 1 + 2\\cdot 0) = (2, 1)$.",
+        "Row 2: $(3\\cdot 0 + 4\\cdot 1,\\; 3\\cdot 1 + 4\\cdot 0) = (4, 3)$.",
+        "$AB = \\begin{bmatrix} 2 & 1 \\\\ 4 & 3 \\end{bmatrix}$."
+      ],
+      "explanation": "Multiplying by [[0,1],[1,0]] swaps the two columns of A."
+    },
+    {
+      "id": "ch2-calc-12",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Determinant & Inverse",
+      "difficulty": "medium",
+      "question": "Find the determinant of $A = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}$.",
+      "answer": "-2",
+      "acceptedAnswers": ["-2", "−2"],
+      "steps": [
+        "$\\det(A) = ad - bc = (1)(4) - (2)(3) = 4 - 6 = -2$."
+      ],
+      "explanation": "ad − bc = 4 − 6 = −2."
+    },
+    {
+      "id": "ch2-calc-13",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Determinant & Inverse",
+      "difficulty": "medium",
+      "question": "Compute the inverse $A^{-1}$ of $A = \\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}$.",
+      "answer": "[[-2, 1], [1.5, -0.5]]",
+      "acceptedAnswers": ["[[-2, 1], [1.5, -0.5]]", "[[-2,1],[1.5,-0.5]]", "[[-2, 1], [3/2, -1/2]]"],
+      "steps": [
+        "$\\det(A) = 1(4) - 2(3) = -2$.",
+        "$A^{-1} = \\frac{1}{-2}\\begin{bmatrix} 4 & -2 \\\\ -3 & 1 \\end{bmatrix} = \\begin{bmatrix} -2 & 1 \\\\ 1.5 & -0.5 \\end{bmatrix}$."
+      ],
+      "explanation": "Using (1/det) * [[d, -b], [-c, a]] gives [[-2, 1], [1.5, -0.5]]."
+    },
+    {
+      "id": "ch2-calc-14",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Normal Transformation",
+      "difficulty": "medium",
+      "question": "A 2D surface has normal $\\mathbf{n} = (1, 1)$ and undergoes non-uniform scaling $M = \\text{diag}(2, 1)$. Using $(M^{-1})^T$, find the transformed normal $\\mathbf{n}'$ (unnormalized).",
+      "answer": "(0.5, 1)",
+      "acceptedAnswers": ["(0.5, 1)", "(1/2, 1)", "0.5, 1"],
+      "steps": [
+        "$M = \\begin{bmatrix} 2 & 0 \\\\ 0 & 1 \\end{bmatrix} \\implies M^{-1} = \\begin{bmatrix} 0.5 & 0 \\\\ 0 & 1 \\end{bmatrix}$.",
+        "Since $M^{-1}$ is diagonal, $(M^{-1})^T = \\begin{bmatrix} 0.5 & 0 \\\\ 0 & 1 \\end{bmatrix}$.",
+        "$\\mathbf{n}' = (M^{-1})^T (1, 1)^T = (0.5, 1)$."
+      ],
+      "explanation": "The inverse-transpose scales x by 1/2 and y by 1, preserving perpendicularity to the stretched tangent (2, −1)."
+    },
+    {
+      "id": "ch2-calc-15",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "2D Transformations",
+      "difficulty": "easy",
+      "question": "Rotate the 2D point $(2, 1)$ counter-clockwise by $90^\\circ$ about the origin.",
+      "answer": "(-1, 2)",
+      "acceptedAnswers": ["(-1, 2)", "-1, 2"],
+      "steps": [
+        "Using $x' = x\\cos 90^\\circ - y\\sin 90^\\circ$ and $y' = x\\sin 90^\\circ + y\\cos 90^\\circ$:",
+        "$x' = 2(0) - 1(1) = -1$.",
+        "$y' = 2(1) + 1(0) = 2$.",
+        "Result: $(-1, 2)$."
+      ],
+      "explanation": "90° CCW rotation maps (x, y) to (−y, x), so (2, 1) → (−1, 2)."
+    },
+    {
+      "id": "ch2-calc-16",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "2D Transformations",
+      "difficulty": "easy",
+      "question": "Apply a 2D x-shear with $sh_x = 1.5$ to the point $(2, 4)$.",
+      "answer": "(8, 4)",
+      "acceptedAnswers": ["(8, 4)", "8, 4"],
+      "steps": [
+        "Using $x' = x + sh_x \\cdot y$, $y' = y$:",
+        "$x' = 2 + 1.5(4) = 2 + 6 = 8$, $y' = 4$.",
+        "Result: $(8, 4)$."
+      ],
+      "explanation": "x' = 2 + 1.5*4 = 8, y' = 4."
+    },
+    {
+      "id": "ch2-calc-17",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "2D Transformations",
+      "difficulty": "easy",
+      "question": "Scale the point $(4, -6)$ by $S(0.5, 2)$ about the origin.",
+      "answer": "(2, -12)",
+      "acceptedAnswers": ["(2, -12)", "2, -12"],
+      "steps": [
+        "$x' = 0.5 \\times 4 = 2$.",
+        "$y' = 2 \\times (-6) = -12$.",
+        "Result: $(2, -12)$."
+      ],
+      "explanation": "Multiply x by 0.5 and y by 2."
+    },
+    {
+      "id": "ch2-calc-18",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Composite Transformations",
+      "difficulty": "medium",
+      "question": "Given point $(1, 1)$, first translate by $(2, 0)$ and then scale by $(2, 2)$ about the origin. What is the resulting point?",
+      "answer": "(6, 2)",
+      "acceptedAnswers": ["(6, 2)", "6, 2"],
+      "steps": [
+        "Step 1 — Translate $(1, 1)$ by $(2, 0)$: $(1+2, 1+0) = (3, 1)$.",
+        "Step 2 — Scale $(3, 1)$ by $(2, 2)$: $(3\\cdot 2, 1\\cdot 2) = (6, 2)$."
+      ],
+      "explanation": "Translating first moves x to 3, and scaling by 2 doubles it to 6."
+    },
+    {
+      "id": "ch2-calc-19",
+      "chapter": 2,
+      "type": "calc",
+      "type_note": "",
+      "topic": "Composite Transformations",
+      "difficulty": "medium",
+      "question": "Rotate the point $(3, 2)$ counter-clockwise by $90^\\circ$ about the pivot point $P = (1, 1)$.",
+      "answer": "(0, 3)",
+      "acceptedAnswers": ["(0, 3)", "0, 3"],
+      "steps": [
+        "Step 1 — $T(-1, -1)$: $(3, 2) \\to (2, 1)$.",
+        "Step 2 — $R(90^\\circ)$: $(2, 1) \\to (-1, 2)$.",
+        "Step 3 — $T(1, 1)$: $(-1, 2) \\to (0, 3)$."
+      ],
+      "explanation": "Translate pivot to origin, rotate 90°, then translate back: (0, 3)."
+    },
+    {
+      "id": "ch2-calc-20",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Composite Transformations",
+      "difficulty": "medium",
+      "question": "A square centered at $(4, 4)$ has a corner at $(3, 3)$. Scale the square by $S(2, 2)$ about its center $(4, 4)$. Where does the corner $(3, 3)$ move?",
+      "answer": "(2, 2)",
+      "acceptedAnswers": ["(2, 2)", "2, 2"],
+      "steps": [
+        "Step 1 — $T(-4, -4)$: $(3, 3) \\to (-1, -1)$.",
+        "Step 2 — $S(2, 2)$: $(-1, -1) \\to (-2, -2)$.",
+        "Step 3 — $T(4, 4)$: $(-2, -2) \\to (2, 2)$."
+      ],
+      "explanation": "Doubling size about center (4,4) moves the corner twice as far from the center, from (3,3) to (2,2)."
+    },
+    {
+      "id": "ch2-calc-21",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Pipeline Coordinates",
+      "difficulty": "medium",
+      "question": "A lamp-post's top is at $(0, 4, 0)$ in object space. It is placed in world space at $(10, 0, 5)$ with no rotation/scale. A camera is at $(10, 1, 15)$ looking down $-z$ with no rotation. What are the top's coordinates in camera space?",
+      "answer": "(0, 3, -10)",
+      "acceptedAnswers": ["(0, 3, -10)", "0, 3, -10"],
+      "steps": [
+        "World space position: $(0, 4, 0) + (10, 0, 5) = (10, 4, 5)$.",
+        "Camera space (subtract camera position $(10, 1, 15)$): $(10-10,\\; 4-1,\\; 5-15) = (0, 3, -10)$."
+      ],
+      "explanation": "The top is 3 units above the camera's view axis and 10 units in front (−z) of it."
+    },
+    {
+      "id": "ch2-calc-22",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "3D Rotations",
+      "difficulty": "medium",
+      "question": "Rotate the 3D point $(0, 1, 0)$ by $90^\\circ$ counter-clockwise about the $+x$ axis.",
+      "answer": "(0, 0, 1)",
+      "acceptedAnswers": ["(0, 0, 1)", "0, 0, 1"],
+      "steps": [
+        "Using $R_x(90^\\circ) = \\begin{bmatrix} 1 & 0 & 0 \\\\ 0 & 0 & -1 \\\\ 0 & 1 & 0 \\end{bmatrix}$:",
+        "$R_x(90^\\circ)(0, 1, 0)^T = (0, 0, 1)^T$."
+      ],
+      "explanation": "By the right-hand rule around +x, +y rotates into +z: (0, 0, 1)."
+    },
+    {
+      "id": "ch2-calc-23",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "3D Rotations",
+      "difficulty": "medium",
+      "question": "Rotate the 3D point $(1, 0, 0)$ by $90^\\circ$ counter-clockwise about the $+y$ axis.",
+      "answer": "(0, 0, -1)",
+      "acceptedAnswers": ["(0, 0, -1)", "0, 0, -1"],
+      "steps": [
+        "Using $R_y(90^\\circ) = \\begin{bmatrix} \\cos 90^\\circ & 0 & \\sin 90^\\circ \\\\ 0 & 1 & 0 \\\\ -\\sin 90^\\circ & 0 & \\cos 90^\\circ \\end{bmatrix} = \\begin{bmatrix} 0 & 0 & 1 \\\\ 0 & 1 & 0 \\\\ -1 & 0 & 0 \\end{bmatrix}$:",
+        "$R_y(90^\\circ)(1, 0, 0)^T = (0, 0, -1)^T$."
+      ],
+      "explanation": "In a right-handed system, +90° about +y rotates +x toward −z."
+    },
+    {
+      "id": "ch2-calc-24",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Rodrigues' Formula",
+      "difficulty": "hard",
+      "question": "Using Rodrigues' formula, rotate $\\mathbf{v} = (1, 0, 0)$ by $120^\\circ$ about the unit axis $\\mathbf{k} = \\frac{1}{\\sqrt{3}}(1, 1, 1)$.",
+      "answer": "(0, 1, 0)",
+      "acceptedAnswers": ["(0, 1, 0)", "0, 1, 0"],
+      "steps": [
+        "$c = \\cos 120^\\circ = -0.5$, $s = \\sin 120^\\circ = \\frac{\\sqrt{3}}{2}$, $1-c = 1.5$.",
+        "$\\mathbf{v}\\cos\\theta = (-0.5, 0, 0)$.",
+        "$\\mathbf{k} \\times \\mathbf{v} = \\frac{1}{\\sqrt{3}}(0, 1, -1) \\implies (\\mathbf{k} \\times \\mathbf{v})\\sin\\theta = (0, 0.5, -0.5)$.",
+        "$\\mathbf{k}(\\mathbf{k} \\cdot \\mathbf{v})(1-c) = \\frac{1}{3}(1, 1, 1)(1.5) = (0.5, 0.5, 0.5)$.",
+        "Sum = $(-0.5+0+0.5,\\; 0+0.5+0.5,\\; 0-0.5+0.5) = (0, 1, 0)$."
+      ],
+      "explanation": "A 120° rotation around the main diagonal (1,1,1)/√3 cyclically permutes x → y → z → x."
+    },
+    {
+      "id": "ch2-calc-25",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Perspective Projection",
+      "difficulty": "medium",
+      "question": "Using basic perspective projection onto image plane $z = d = 2$ (with $x' = dx/z, y' = dy/z$), find the projected $(x', y')$ coordinates of the 3D point $(4, 2, 8)$.",
+      "answer": "(1, 0.5)",
+      "acceptedAnswers": ["(1, 0.5)", "1, 0.5", "(1, 1/2)"],
+      "steps": [
+        "$x' = \\frac{d \\cdot x}{z} = \\frac{2 \\times 4}{8} = 1$.",
+        "$y' = \\frac{d \\cdot y}{z} = \\frac{2 \\times 2}{8} = 0.5$.",
+        "Projected point: $(1, 0.5)$."
+      ],
+      "explanation": "Dividing by z/d = 8/2 = 4 gives (4/4, 2/4) = (1, 0.5)."
+    },
+    {
+      "id": "ch2-calc-26",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Perspective Projection",
+      "difficulty": "medium",
+      "question": "A point in clip space is $(x, y, z, w) = (6, -3, 3, 3)$. After the perspective divide, what are its Normalized Device Coordinates $(x_{\\text{ndc}}, y_{\\text{ndc}}, z_{\\text{ndc}})$?",
+      "answer": "(2, -1, 1)",
+      "acceptedAnswers": ["(2, -1, 1)", "2, -1, 1"],
+      "steps": [
+        "Divide each of $x, y, z$ by $w = 3$:",
+        "$(6/3,\\; -3/3,\\; 3/3) = (2, -1, 1)$."
+      ],
+      "explanation": "Perspective divide divides (x, y, z) by w = 3."
+    },
+    {
+      "id": "ch2-calc-27",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "3D Rotation Angle",
+      "difficulty": "hard",
+      "question": "A 3D rotation matrix $R$ has $\\text{trace}(R) = 2$. Using $\\text{trace}(R) = 1 + 2\\cos\\theta$, find the rotation angle $\\theta$ (in degrees, $0^\\circ \\le \\theta \\le 180^\\circ$).",
+      "answer": "60°",
+      "acceptedAnswers": ["60°", "60", "60 deg", "60 degrees"],
+      "steps": [
+        "$1 + 2\\cos\\theta = 2 \\implies 2\\cos\\theta = 1 \\implies \\cos\\theta = 0.5$.",
+        "$\\theta = \\arccos(0.5) = 60^\\circ$."
+      ],
+      "explanation": "trace(R) = 2 gives cosθ = 0.5, so θ = 60°."
+    },
+    {
+      "id": "ch2-calc-28",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Eigenvalues & Eigenvectors",
+      "difficulty": "hard",
+      "question": "Find the two eigenvalues $\\lambda_1, \\lambda_2$ (largest first) of the matrix $A = \\begin{bmatrix} 2 & 1 \\\\ 1 & 2 \\end{bmatrix}$.",
+      "answer": "3, 1",
+      "acceptedAnswers": ["3, 1", "3 and 1", "1, 3"],
+      "steps": [
+        "$\\det(A - \\lambda I) = (2 - \\lambda)^2 - 1 = \\lambda^2 - 4\\lambda + 3 = 0$.",
+        "Factor: $(\\lambda - 3)(\\lambda - 1) = 0$.",
+        "Eigenvalues: $\\lambda_1 = 3$, $\\lambda_2 = 1$."
+      ],
+      "explanation": "Solving λ² − 4λ + 3 = 0 gives eigenvalues 3 and 1."
+    },
+    {
+      "id": "ch2-calc-29",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Eigenvalues & Eigenvectors",
+      "difficulty": "medium",
+      "question": "For $A = \\begin{bmatrix} 5 & 0 \\\\ 0 & 2 \\end{bmatrix}$ and eigenvector $\\mathbf{v} = (1, 0)^T$, compute $A\\mathbf{v}$ and state the corresponding eigenvalue $\\lambda$.",
+      "answer": "5",
+      "acceptedAnswers": ["5", "lambda = 5"],
+      "steps": [
+        "$A\\mathbf{v} = \\begin{bmatrix} 5 & 0 \\\\ 0 & 2 \\end{bmatrix}\\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix} = \\begin{bmatrix} 5 \\\\ 0 \\end{bmatrix} = 5\\begin{bmatrix} 1 \\\\ 0 \\end{bmatrix}$.",
+        "Thus $\\lambda = 5$."
+      ],
+      "explanation": "For a diagonal matrix, the diagonal entries are the eigenvalues."
+    },
+    {
+      "id": "ch2-calc-30",
+      "chapter": 2,
+      "type": "calc",
+      "topic": "Homogeneous Coordinates",
+      "difficulty": "easy",
+      "question": "Apply the 2D homogeneous translation matrix $T(3, 2)$ to the direction vector $\\mathbf{v} = (5, -1, 0)^T$. What is the resulting vector?",
+      "answer": "(5, -1, 0)",
+      "acceptedAnswers": ["(5, -1, 0)", "5, -1, 0"],
+      "steps": [
+        "$\\begin{bmatrix} 1 & 0 & 3 \\\\ 0 & 1 & 2 \\\\ 0 & 0 & 1 \\end{bmatrix} \\begin{bmatrix} 5 \\\\ -1 \\\\ 0 \\end{bmatrix} = \\begin{bmatrix} 5 + 3(0) \\\\ -1 + 2(0) \\\\ 0 \\end{bmatrix} = \\begin{bmatrix} 5 \\\\ -1 \\\\ 0 \\end{bmatrix}$."
+      ],
+      "explanation": "Because w = 0, translation has no effect on a direction vector."
+    }
+  ]
+}

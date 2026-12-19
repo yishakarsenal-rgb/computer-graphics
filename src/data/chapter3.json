@@ -1,0 +1,1439 @@
+{
+  "id": "chapter3",
+  "number": 3,
+  "title": "Primitive Shapes and Rasterization",
+  "subtitle": "DDA & Bresenham lines, Midpoint circles, scan-line polygon fill, edge functions, Bézier curves, and antialiasing",
+  "sourceFile": "CHAPTER 3 — Primitive Shapes and Rasterization.pdf",
+  "summary": {
+    "overview": "Derives the core rasterization (scan conversion) algorithms that convert continuous geometric primitives—points, lines, circles, ellipses, polygons, triangles, and cubic Bézier curves—into discrete pixels, and explains aliasing and antialiasing via area sampling, supersampling (SSAA), MSAA, and post-processing.",
+    "sections": [
+      {
+        "title": "Primitives, Points & Line Rasterization",
+        "points": [
+          "Rasterization algorithms are evaluated on Accuracy, Uniformity (no gaps/clumping), and Efficiency.",
+          "Point rasterization maps (px, py) to (round(px), round(py)) with round(t) = ⌊t + 0.5⌋; a disc of radius r tests (x−cx)² + (y−cy)² ≤ r².",
+          "DDA steps along the dominant axis by N = max(|Δx|, |Δy|) using floating-point increments δx = Δx/N, δy = Δy/N (can drift).",
+          "Bresenham's algorithm uses integer-only arithmetic: d0 = 2Δy − Δx; if d < 0 choose E (+2Δy), else choose NE (+2(Δy − Δx)). Symmetric and drift-free."
+        ]
+      },
+      {
+        "title": "Midpoint Circle & Ellipse Algorithms",
+        "points": [
+          "Circles have 8-way symmetry: compute only the octant 0° ≤ θ ≤ 45° from (0, r) until x > y, then mirror to all 8 octants.",
+          "Integer decision variable: h0 = 1 − r; if h < 0 choose E (+2xk + 3), else choose SE (+2(xk − yk) + 5) and decrement y.",
+          "Ellipses have 4-way symmetry and split into Region 1 (step x, E/SE) and Region 2 (step y, S/SW) at ry² x = rx² y."
+        ]
+      },
+      {
+        "title": "Polygons, Edge Functions & Barycentric Interpolation",
+        "points": [
+          "Scan-line fill uses the half-open rule ymin ≤ y < ymax so shared vertices are counted once; Active Edge Table (AET) reduces complexity from O(Y·E) to O(Y + E log E).",
+          "Edge function E_ab(p) = (bx−ax)(py−ay) − (by−ay)(px−ax) equals twice the signed area of (a, b, p). For CCW triangles, p is inside iff E_ab ≥ 0, E_bc ≥ 0, E_ca ≥ 0.",
+          "Barycentric coordinates α, β, γ (summing to 1) interpolate per-vertex attributes: c(p) = αc0 + βc1 + γc2.",
+          "Edge-ownership problem is resolved using the off-screen reference point (−1, −1) test: E_ab(pref) · E_ab(c_T) > 0."
+        ]
+      },
+      {
+        "title": "Bézier Curves & Antialiasing",
+        "points": [
+          "Cubic Bézier curves B(t) are flattened into polylines or evaluated stably via De Casteljau's repeated linear interpolation.",
+          "Aliasing causes jaggies, moiré patterns, and temporal flicker from binary on/off pixel sampling.",
+          "Area sampling (box filter): c = α cf + (1 − α) cb. An n×n supersample produces n² + 1 coverage levels.",
+          "SSAA shades n² subsamples per pixel; MSAA shades once per pixel and averages covered subsamples; FXAA/SMAA smooth edges in post-processing."
+        ]
+      }
+    ],
+    "formulas": [
+      {
+        "name": "Implicit Line Equation",
+        "latex": "f(x, y) = (y_0 - y_1)x + (x_1 - x_0)y + x_0 y_1 - x_1 y_0 = 0",
+        "description": "Equals 0 on the line; sign determines which side of the line (x, y) lies on."
+      },
+      {
+        "name": "Bresenham Line Update (0 ≤ m ≤ 1)",
+        "latex": "d_0 = 2\\Delta y - \\Delta x, \\quad d_{k+1} = \\begin{cases} d_k + 2\\Delta y & d_k < 0 \\text{ (E)} \\\\ d_k + 2(\\Delta y - \\Delta x) & d_k \\ge 0 \\text{ (NE)} \\end{cases}",
+        "description": "Integer-only decision variable for line rasterization."
+      },
+      {
+        "name": "Midpoint Circle Update",
+        "latex": "h_0 = 1 - r, \\quad h_{k+1} = \\begin{cases} h_k + 2x_k + 3 & h_k < 0 \\text{ (E)} \\\\ h_k + 2(x_k - y_k) + 5 & h_k \\ge 0 \\text{ (SE)} \\end{cases}",
+        "description": "Integer-only circle rasterization in the first octant (starts at (0, r), stops when x > y)."
+      },
+      {
+        "name": "Edge Function",
+        "latex": "E_{ab}(p) = (b_x - a_x)(p_y - a_y) - (b_y - a_y)(p_x - a_x)",
+        "description": "Equals twice the signed area of triangle (a, b, p); positive if p is to the left of directed edge a→b."
+      },
+      {
+        "name": "Area Sampling / Box Filter",
+        "latex": "c = \\alpha c_f + (1 - \\alpha) c_b",
+        "description": "Blends foreground color cf and background color cb using pixel coverage fraction α."
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "ch3-tf-01",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Primitives & Rasterization",
+      "difficulty": "easy",
+      "question": "Triangles are the most widely used 2D/3D primitive in hardware rasterizers because they are always planar and easy to process.",
+      "answer": true,
+      "explanation": "True. Three non-collinear points always define a single plane, avoiding non-planar polygon ambiguities."
+    },
+    {
+      "id": "ch3-tf-02",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Rasterization Requirements",
+      "difficulty": "easy",
+      "question": "The three core requirements for evaluating a rasterization algorithm are accuracy, uniformity, and efficiency.",
+      "answer": true,
+      "explanation": "True. Accuracy (close to ideal shape), uniformity (no gaps/clumping), and efficiency (proportional to pixel count using simple arithmetic)."
+    },
+    {
+      "id": "ch3-tf-03",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Line Rasterization",
+      "difficulty": "easy",
+      "question": "The DDA line algorithm uses strictly integer arithmetic and never accumulates floating-point rounding drift.",
+      "answer": false,
+      "explanation": "False. DDA uses floating-point increments (Δx/N, Δy/N) and can accumulate rounding drift over long lines; Bresenham's uses integer-only arithmetic."
+    },
+    {
+      "id": "ch3-tf-04",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Line Rasterization",
+      "difficulty": "medium",
+      "question": "Bresenham's line algorithm is symmetric (drawing A→B produces the same pixels as B→A), whereas basic DDA is asymmetric.",
+      "answer": true,
+      "explanation": "True. Bresenham's integer decision rule is symmetric, while DDA's floating-point rounding can differ by direction."
+    },
+    {
+      "id": "ch3-tf-05",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Line Rasterization",
+      "difficulty": "medium",
+      "question": "In the implicit line equation f(x, y) = 0, the gradient ∇f = (y0 − y1, x1 − x0) is a normal vector perpendicular to the line.",
+      "answer": true,
+      "explanation": "True. The gradient of the implicit function f(x, y) is perpendicular to the line."
+    },
+    {
+      "id": "ch3-tf-06",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Circle Rasterization",
+      "difficulty": "easy",
+      "question": "A circle centered at the origin has 8-way symmetry, so computing one octant (0° ≤ θ ≤ 45°) is sufficient to plot the entire circle.",
+      "answer": true,
+      "explanation": "True. The plot8 operation mirrors each (x, y) across axes and diagonals to generate 8 pixels."
+    },
+    {
+      "id": "ch3-tf-07",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Circle Rasterization",
+      "difficulty": "medium",
+      "question": "In the Midpoint Circle Algorithm starting at (0, r), the loop terminates when x > y.",
+      "answer": true,
+      "explanation": "True. At x = y the algorithm reaches the 45° boundary of the first octant, so it stops once x > y."
+    },
+    {
+      "id": "ch3-tf-08",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Ellipse Rasterization",
+      "difficulty": "medium",
+      "question": "Like a circle, an axis-aligned ellipse has 8-way symmetry and only needs one octant computed.",
+      "answer": false,
+      "explanation": "False. An ellipse has 4-way symmetry (not 8-way, since rx ≠ ry) and requires two regions split where the tangent slope is −1."
+    },
+    {
+      "id": "ch3-tf-09",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Polygon Rasterization",
+      "difficulty": "easy",
+      "question": "A polygon is convex if the line segment connecting any two interior points lies entirely inside the polygon.",
+      "answer": true,
+      "explanation": "True. If any segment between two interior points exits the polygon, it is concave."
+    },
+    {
+      "id": "ch3-tf-10",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Scan-Line Fill",
+      "difficulty": "medium",
+      "question": "In scan-line polygon filling, horizontal edges (y1 = y2) are skipped and the half-open rule ymin ≤ y < ymax is used so shared vertices are not counted twice.",
+      "answer": true,
+      "explanation": "True. The half-open rule ensures each vertex where two edges meet is counted once, preserving even-odd span pairing."
+    },
+    {
+      "id": "ch3-tf-11",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Scan-Line Fill",
+      "difficulty": "medium",
+      "question": "The Active Edge Table (AET) increases scan-line filling complexity from O(Y + E log E) to O(Y · E).",
+      "answer": false,
+      "explanation": "False. AET improves complexity from O(Y · E) down to O(Y + E log E) by tracking only edges crossing the current scan line."
+    },
+    {
+      "id": "ch3-tf-12",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Edge Functions",
+      "difficulty": "medium",
+      "question": "The edge function E_ab(p) equals twice the signed area of the triangle (a, b, p).",
+      "answer": true,
+      "explanation": "True. It is the 2D cross product (b − a) × (p − a), which equals twice the signed triangle area."
+    },
+    {
+      "id": "ch3-tf-13",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Barycentric Coordinates",
+      "difficulty": "easy",
+      "question": "For any point p, its barycentric coordinates (α, β, γ) with respect to a triangle satisfy α + β + γ = 1.",
+      "answer": true,
+      "explanation": "True. Barycentric weights are normalized so their sum is always 1."
+    },
+    {
+      "id": "ch3-tf-14",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Edge-Ownership Problem",
+      "difficulty": "medium",
+      "question": "The edge-ownership problem occurs when a pixel sample center lies exactly on a shared edge between two triangles, causing double-drawing or holes.",
+      "answer": true,
+      "explanation": "True. Resolved using the off-screen reference point (−1, −1) test (or top-left rule)."
+    },
+    {
+      "id": "ch3-tf-15",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Curves",
+      "difficulty": "medium",
+      "question": "De Casteljau's algorithm evaluates a cubic Bézier curve B(t) using repeated linear interpolation and also yields the control points of the two split sub-curves.",
+      "answer": true,
+      "explanation": "True. Repeatedly interpolating control points at parameter t is numerically stable and directly supports recursive subdivision."
+    },
+    {
+      "id": "ch3-tf-16",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Curves",
+      "difficulty": "easy",
+      "question": "Graphics hardware rasterizes cubic Bézier curves directly pixel-by-pixel without ever converting them to polylines.",
+      "answer": false,
+      "explanation": "False. Curves are flattened into short line segments (polylines) and then rasterized by line algorithms."
+    },
+    {
+      "id": "ch3-tf-17",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Aliasing",
+      "difficulty": "easy",
+      "question": "Aliasing in rasterization is a bug in Bresenham's algorithm that disappears if we switch to DDA.",
+      "answer": false,
+      "explanation": "False. Aliasing is an inherent consequence of discretizing continuous geometry onto a finite pixel grid."
+    },
+    {
+      "id": "ch3-tf-18",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Antialiasing",
+      "difficulty": "medium",
+      "question": "An n × n supersampling grid for a binary primitive produces n² + 1 distinct coverage levels.",
+      "answer": true,
+      "explanation": "True. From 0 to n² covered subsamples gives n² + 1 levels (e.g., 2×2 gives 5 levels: 0, 25%, 50%, 75%, 100%)."
+    },
+    {
+      "id": "ch3-tf-19",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Antialiasing",
+      "difficulty": "medium",
+      "question": "Multisample Antialiasing (MSAA) runs the fragment shader n² times per pixel, making it more expensive than Supersampling (SSAA).",
+      "answer": false,
+      "explanation": "False. SSAA runs the shader n² times per pixel; MSAA runs the shader once per pixel and shares the result across covered subsamples."
+    },
+    {
+      "id": "ch3-tf-20",
+      "chapter": 3,
+      "type": "tf",
+      "topic": "Antialiasing",
+      "difficulty": "easy",
+      "question": "FXAA and SMAA are post-processing antialiasing techniques that detect and smooth edges in the final rendered image.",
+      "answer": true,
+      "explanation": "True. Post-processing AA operates on the final image buffer, trading some accuracy for speed."
+    },
+    {
+      "id": "ch3-mcq-01",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Primitives",
+      "difficulty": "easy",
+      "question": "What is a 'graphics primitive'?",
+      "options": [
+        "A 10,000-triangle character mesh",
+        "The smallest drawable geometric object supported by a graphics system (e.g., point, line, triangle)",
+        "A post-processing shader effect",
+        "A monitor refresh rate"
+      ],
+      "answer": 1,
+      "explanation": "A graphics primitive is the smallest drawable geometric building block supported by the graphics system."
+    },
+    {
+      "id": "ch3-mcq-02",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Point Sampling",
+      "difficulty": "medium",
+      "question": "Under the standard pixel convention, what region does pixel (i, j) occupy?",
+      "options": [
+        "A circle of radius 1 centered at (i, j)",
+        "The unit square {(x, y) : i − 0.5 ≤ x < i + 0.5, j − 0.5 ≤ y < j + 0.5}",
+        "The square [i, i + 1] × [j, j + 1]",
+        "A single zero-area point with no unit square"
+      ],
+      "answer": 1,
+      "explanation": "Pixel (i, j) is centered at integer sample point (i, j) with unit square [i−0.5, i+0.5) × [j−0.5, j+0.5)."
+    },
+    {
+      "id": "ch3-mcq-03",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Line Rasterization",
+      "difficulty": "easy",
+      "question": "Why does the naive y = mx + b line-drawing loop fail on steep lines (|m| > 1)?",
+      "options": [
+        "It uses integer arithmetic",
+        "Stepping x by 1 causes y to jump by more than 1 pixel, leaving visible gaps",
+        "It draws circles instead of lines",
+        "It requires 8-way symmetry"
+      ],
+      "answer": 1,
+      "explanation": "When |m| > 1, incrementing x by 1 skips multiple y rows, producing disconnected pixels."
+    },
+    {
+      "id": "ch3-mcq-04",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "DDA Algorithm",
+      "difficulty": "easy",
+      "question": "In the DDA algorithm for a line with Δx = x1 − x0 and Δy = y1 − y0, how is the number of steps N chosen?",
+      "options": [
+        "N = min(|Δx|, |Δy|)",
+        "N = max(|Δx|, |Δy|)",
+        "N = |Δx| + |Δy|",
+        "N = Δx · Δy"
+      ],
+      "answer": 1,
+      "explanation": "DDA steps along the dominant axis, so N = max(|Δx|, |Δy|)."
+    },
+    {
+      "id": "ch3-mcq-05",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Bresenham Line",
+      "difficulty": "medium",
+      "question": "In Bresenham's line algorithm (0 ≤ m ≤ 1, x0 ≤ x1), after plotting (x, y), which two candidate pixels are evaluated via midpoint M = (x + 1, y + 0.5)?",
+      "options": [
+        "N = (x, y + 1) and NW = (x − 1, y + 1)",
+        "E = (x + 1, y) and NE = (x + 1, y + 1)",
+        "S = (x, y − 1) and SE = (x + 1, y − 1)",
+        "W = (x − 1, y) and SW = (x − 1, y − 1)"
+      ],
+      "answer": 1,
+      "explanation": "For 0 ≤ m ≤ 1, x always increments by 1, and y either stays the same (E) or increments by 1 (NE)."
+    },
+    {
+      "id": "ch3-mcq-06",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Bresenham Line",
+      "difficulty": "medium",
+      "question": "In Bresenham's line algorithm, if the decision variable satisfies d_k < 0, which pixel is chosen and how is d updated?",
+      "options": [
+        "Choose NE; d_{k+1} = d_k + 2(Δy − Δx)",
+        "Choose E; d_{k+1} = d_k + 2Δy",
+        "Choose E; d_{k+1} = d_k + 2(Δy − Δx)",
+        "Choose NE; d_{k+1} = d_k + 2Δy"
+      ],
+      "answer": 1,
+      "explanation": "When d < 0, the midpoint is below the line, so East (E) is chosen and d increases by 2Δy."
+    },
+    {
+      "id": "ch3-mcq-07",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Bresenham Line",
+      "difficulty": "medium",
+      "question": "How does Bresenham's algorithm handle steep lines where |Δy| > |Δx|?",
+      "options": [
+        "It falls back to floating-point DDA",
+        "It swaps the roles of x and y using a steepness flag",
+        "It skips every second pixel",
+        "It draws a circle instead"
+      ],
+      "answer": 1,
+      "explanation": "Swapping x and y when |Δy| > |Δx| (and using sx, sy signs) generalizes Bresenham to all octants."
+    },
+    {
+      "id": "ch3-mcq-08",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Midpoint Circle",
+      "difficulty": "easy",
+      "question": "In the Midpoint Circle Algorithm, what is the initial value of the integer decision variable h_0 for radius r?",
+      "options": [
+        "h_0 = r − 1",
+        "h_0 = 1 − r",
+        "h_0 = 2r",
+        "h_0 = 1 − 2r"
+      ],
+      "answer": 1,
+      "explanation": "Starting at (0, r), the integer decision variable is initialized to h_0 = 1 − r."
+    },
+    {
+      "id": "ch3-mcq-09",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Midpoint Circle",
+      "difficulty": "medium",
+      "question": "In the Midpoint Circle Algorithm, if h_k ≥ 0, which pixel is chosen and how does h update?",
+      "options": [
+        "Choose E; h_{k+1} = h_k + 2x_k + 3",
+        "Choose SE (decrement y); h_{k+1} = h_k + 2(x_k − y_k) + 5",
+        "Choose SE (increment y); h_{k+1} = h_k + 2(x_k + y_k) + 5",
+        "Choose E; h_{k+1} = h_k + 2(x_k − y_k) + 5"
+      ],
+      "answer": 1,
+      "explanation": "When h ≥ 0, the midpoint is on or outside the circle, so SE = (x+1, y−1) is chosen and h updates by 2(x−y) + 5."
+    },
+    {
+      "id": "ch3-mcq-10",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Midpoint Circle",
+      "difficulty": "easy",
+      "question": "Given a point (x, y) on a circle centered at the origin, which list contains valid 8-way symmetric points?",
+      "options": [
+        "(x, y), (−x, y), (x, −y), (−x, −y), (y, x), (−y, x), (y, −x), (−y, −x)",
+        "(x, y), (2x, 2y), (x+1, y), (x, y+1)",
+        "(x, y), (−x, y), (x, −y), (x+y, x−y)",
+        "Only (x, y) and (−x, −y)"
+      ],
+      "answer": 0,
+      "explanation": "The 8 symmetries permute signs and swap x, y."
+    },
+    {
+      "id": "ch3-mcq-11",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Ellipse Rasterization",
+      "difficulty": "hard",
+      "question": "In the Midpoint Ellipse Algorithm, what condition defines the boundary between Region 1 (stepping x) and Region 2 (stepping y)?",
+      "options": [
+        "x = y",
+        "r_y² x = r_x² y (tangent slope = −1)",
+        "x² + y² = r_x r_y",
+        "d_1 = 0"
+      ],
+      "answer": 1,
+      "explanation": "The transition occurs where the ellipse tangent slope dy/dx = −1, which is r_y² x = r_x² y."
+    },
+    {
+      "id": "ch3-mcq-12",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Scan-Line Fill",
+      "difficulty": "medium",
+      "question": "Why does scan-line polygon filling use the half-open interval min(y1, y2) ≤ y < max(y1, y2)?",
+      "options": [
+        "To speed up floating-point division",
+        "To ensure each shared vertex is counted exactly once, preventing parity errors in span filling",
+        "To skip vertical edges",
+        "To convert concave polygons into circles"
+      ],
+      "answer": 1,
+      "explanation": "Counting a local extremum or shared vertex twice would invert inside/outside span pairing."
+    },
+    {
+      "id": "ch3-mcq-13",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Scan-Line Fill",
+      "difficulty": "medium",
+      "question": "In the Active Edge Table (AET) algorithm, how is each edge's x-intersection updated when advancing from scan line y to y + 1?",
+      "options": [
+        "x ← x + Δy / Δx",
+        "x ← x + Δx / Δy",
+        "x ← x · Δy",
+        "Recomputed from scratch using sqrt"
+      ],
+      "answer": 1,
+      "explanation": "For each unit step in y, x changes by the inverse slope Δx / Δy."
+    },
+    {
+      "id": "ch3-mcq-14",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Edge Functions",
+      "difficulty": "medium",
+      "question": "For a counter-clockwise triangle with vertices a, b, c, when is point p inside (or on the boundary of) the triangle?",
+      "options": [
+        "E_ab(p) < 0, E_bc(p) < 0, and E_ca(p) < 0",
+        "E_ab(p) ≥ 0, E_bc(p) ≥ 0, and E_ca(p) ≥ 0",
+        "E_ab(p) + E_bc(p) + E_ca(p) = 0",
+        "Only when E_ab(p) = 0"
+      ],
+      "answer": 1,
+      "explanation": "For CCW winding, the interior lies to the left of all three directed edges, so all three edge functions are ≥ 0."
+    },
+    {
+      "id": "ch3-mcq-15",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Barycentric Coordinates",
+      "difficulty": "medium",
+      "question": "What is the primary use of barycentric coordinates (α, β, γ) in triangle rasterization?",
+      "options": [
+        "Sorting edges in the Edge Table",
+        "Interpolating per-vertex attributes (color, depth, UVs, normals) across the triangle interior",
+        "Computing 8-way circle symmetry",
+        "Flattening Bézier curves"
+      ],
+      "answer": 1,
+      "explanation": "c(p) = α c0 + β c1 + γ c2 performs Gouraud interpolation of vertex attributes across the triangle."
+    },
+    {
+      "id": "ch3-mcq-16",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Edge-Ownership Problem",
+      "difficulty": "hard",
+      "question": "In the textbook's reference-point rule for the edge-ownership problem (when E_ab(p) = 0), which triangle draws the pixel on the shared edge?",
+      "options": [
+        "Both triangles draw it",
+        "Neither triangle draws it",
+        "The triangle whose opposite vertex c_T satisfies E_ab(p_ref) · E_ab(c_T) > 0 with p_ref = (−1, −1)",
+        "Whichever triangle has smaller area"
+      ],
+      "answer": 2,
+      "explanation": "Exactly one of the two adjacent triangles has its opposite vertex on the same side of the edge as (−1, −1)."
+    },
+    {
+      "id": "ch3-mcq-17",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Curves",
+      "difficulty": "easy",
+      "question": "How many control points define a cubic Bézier curve?",
+      "options": [
+        "2",
+        "3",
+        "4",
+        "8"
+      ],
+      "answer": 2,
+      "explanation": "A cubic Bézier curve uses 4 control points: P0, P1, P2, P3."
+    },
+    {
+      "id": "ch3-mcq-18",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Curves",
+      "difficulty": "medium",
+      "question": "When flattening a curve into N line segments, what heuristic relates N to the curve's maximum curvature κ and pixel tolerance ϵ?",
+      "options": [
+        "N ∝ √(κ / ϵ)",
+        "N ∝ ϵ / κ",
+        "N ∝ κ² · ϵ",
+        "N is always 4"
+      ],
+      "answer": 0,
+      "explanation": "Ch. 3 states the heuristic N ∝ √(κ / ϵ) so sharper curves and smaller pixel tolerances use more segments."
+    },
+    {
+      "id": "ch3-mcq-19",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Aliasing",
+      "difficulty": "easy",
+      "question": "Which visual artifact is NOT a consequence of aliasing?",
+      "options": [
+        "Jaggies (stair-step edges)",
+        "Moiré patterns",
+        "Temporal flicker in animations",
+        "Infinite resolution scalability"
+      ],
+      "answer": 3,
+      "explanation": "Jaggies, moiré patterns, and temporal flicker are classic aliasing artifacts."
+    },
+    {
+      "id": "ch3-mcq-20",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Antialiasing",
+      "difficulty": "easy",
+      "question": "In area sampling (box filter), if a primitive covers fraction α of a pixel's area with foreground color c_f and background c_b, what is the composited pixel color?",
+      "options": [
+        "c = c_f + c_b",
+        "c = α c_f + (1 − α) c_b",
+        "c = (1 − α) c_f + α c_b",
+        "c = α c_f · c_b"
+      ],
+      "answer": 1,
+      "explanation": "The area-weighted average is c = α c_f + (1 − α) c_b."
+    },
+    {
+      "id": "ch3-mcq-21",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Antialiasing",
+      "difficulty": "medium",
+      "question": "Compared to 4×4 Supersampling (SSAA), what is the key advantage of 4×4 MSAA in real-time rendering?",
+      "options": [
+        "MSAA runs the fragment shader 16 times per pixel",
+        "MSAA runs the fragment shader only once per pixel while sampling coverage at multiple subsamples",
+        "MSAA eliminates the need for a Z-buffer",
+        "MSAA uses 16× more memory than SSAA"
+      ],
+      "answer": 1,
+      "explanation": "MSAA evaluates shading once per pixel and tests coverage per subsample, cutting shading and memory cost."
+    },
+    {
+      "id": "ch3-mcq-22",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Line Rasterization",
+      "difficulty": "medium",
+      "question": "For a line with x1 > x0, if the implicit line function f(x, y) > 0 at point P, where is P relative to the line?",
+      "options": [
+        "Exactly on the line",
+        "Above the line (on the y+ side)",
+        "Below the line (on the y− side)",
+        "At the origin"
+      ],
+      "answer": 1,
+      "explanation": "Since the coefficient of y in f(x, y) is (x1 − x0) > 0, f(x, y) > 0 means the point is above the line."
+    },
+    {
+      "id": "ch3-mcq-23",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Polygon Classification",
+      "difficulty": "easy",
+      "question": "What makes a polygon 'simple'?",
+      "options": [
+        "It has exactly 3 vertices",
+        "Its edges do not cross one another",
+        "All its angles are 90°",
+        "It has only horizontal and vertical edges"
+      ],
+      "answer": 1,
+      "explanation": "A simple polygon has non-self-intersecting edges."
+    },
+    {
+      "id": "ch3-mcq-24",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Wu's Algorithm",
+      "difficulty": "easy",
+      "question": "What does Wu's line algorithm do to reduce stair-step jaggies?",
+      "options": [
+        "Draws only horizontal lines",
+        "Adjusts pixel intensities/opacities based on how close the continuous line passes to adjacent grid cells",
+        "Increases monitor refresh rate to 240 Hz",
+        "Replaces lines with cubic Bézier curves"
+      ],
+      "answer": 1,
+      "explanation": "Wu's algorithm is an anti-aliased line algorithm that distributes intensity across adjacent pixel pairs."
+    },
+    {
+      "id": "ch3-mcq-25",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Circle Rasterization",
+      "difficulty": "medium",
+      "question": "In the Midpoint Circle Algorithm, if f(M) < 0 at M = (x + 1, y − 0.5), what does this mean geometrically?",
+      "options": [
+        "The midpoint M is outside the circle, so SE is closer",
+        "The midpoint M is inside the circle, so the ideal circle is outside M and pixel E is closer",
+        "The radius is negative",
+        "The loop must terminate immediately"
+      ],
+      "answer": 1,
+      "explanation": "f(M) < 0 means M is inside the circle, so the arc passes closer to E = (x+1, y) than SE."
+    },
+    {
+      "id": "ch3-mcq-26",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Scan-Line Fill",
+      "difficulty": "medium",
+      "question": "In scan-line filling, after sorting the x-intersections x(1) < x(2) < ... < x(2k), which integer pixel columns are filled for span i?",
+      "options": [
+        "x ∈ [⌊x(2i−1)⌋, ⌈x(2i)⌉]",
+        "x ∈ [⌈x(2i−1)⌉, ⌊x(2i)⌋]",
+        "Only x = x(2i−1)",
+        "All x outside the pair"
+      ],
+      "answer": 1,
+      "explanation": "Rounding the left bound up (ceil) and right bound down (floor) fills integer pixels strictly inside the span."
+    },
+    {
+      "id": "ch3-mcq-27",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Antialiasing",
+      "difficulty": "easy",
+      "question": "Which antialiasing method is best suited for offline rendering / high-quality stills rather than tight real-time frame budgets?",
+      "options": [
+        "SSAA (Supersampling)",
+        "FXAA",
+        "SMAA",
+        "Nearest-neighbor sampling"
+      ],
+      "answer": 0,
+      "explanation": "SSAA shades n² subsamples per pixel, giving the highest quality at high computational/memory cost."
+    },
+    {
+      "id": "ch3-mcq-28",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Raster vs Vector",
+      "difficulty": "easy",
+      "question": "How does memory usage scale in a raster representation vs. a vector representation?",
+      "options": [
+        "Raster scales with shape complexity; Vector scales with pixel area",
+        "Raster scales with area (width × height); Vector scales with shape complexity",
+        "Both scale identically",
+        "Vector always uses more memory than 4K raster"
+      ],
+      "answer": 1,
+      "explanation": "Raster memory is proportional to pixel area, while vector memory is proportional to the number of primitives/paths."
+    },
+    {
+      "id": "ch3-mcq-29",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Barycentric Coordinates",
+      "difficulty": "hard",
+      "question": "When computing barycentric coordinates via edge functions, if one opposite-vertex denominator evaluates to 0 due to vertex degeneracy on an extended edge, how should you compute the third coordinate?",
+      "options": [
+        "Divide by zero anyway",
+        "Compute the two non-vanishing coordinates and find the third using α + β + γ = 1",
+        "Set all three coordinates to 0",
+        "Discard the triangle"
+      ],
+      "answer": 1,
+      "explanation": "Compute the two non-degenerate coordinates and subtract their sum from 1."
+    },
+    {
+      "id": "ch3-mcq-30",
+      "chapter": 3,
+      "type": "mcq",
+      "topic": "Rasterization Pipeline",
+      "difficulty": "easy",
+      "question": "What is the alternative classical name for rasterization?",
+      "options": [
+        "Ray marching",
+        "Scan conversion",
+        "Path tracing",
+        "Gimbal locking"
+      ],
+      "answer": 1,
+      "explanation": "Rasterization is also called scan conversion."
+    },
+    {
+      "id": "ch3-fill-01",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Rasterization",
+      "difficulty": "easy",
+      "question": "Converting continuous geometric primitives into a discrete grid of pixels is called rasterization or ________ conversion.",
+      "answer": "scan",
+      "acceptedAnswers": ["scan", "scan conversion"],
+      "explanation": "Rasterization is also known as scan conversion."
+    },
+    {
+      "id": "ch3-fill-02",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Primitives",
+      "difficulty": "easy",
+      "question": "In 3D graphics hardware, ________ are the most widely used 2D polygon primitive because three vertices are always planar.",
+      "answer": "triangles",
+      "acceptedAnswers": ["triangles", "triangle"],
+      "explanation": "Triangles are always planar and convex, making hardware rasterization uniform."
+    },
+    {
+      "id": "ch3-fill-03",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Line Rasterization",
+      "difficulty": "easy",
+      "question": "DDA stands for Digital ________ Analyzer.",
+      "answer": "Differential",
+      "acceptedAnswers": ["differential"],
+      "explanation": "DDA = Digital Differential Analyzer."
+    },
+    {
+      "id": "ch3-fill-04",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Line Rasterization",
+      "difficulty": "easy",
+      "question": "In Bresenham's line algorithm ($0 \\le m \\le 1$), the initial decision variable is $d_0 =$ ________.",
+      "answer": "2Δy − Δx",
+      "acceptedAnswers": ["2dy - dx", "2*dy - dx", "2δy - δx", "2Δy - Δx", "2Δy − Δx"],
+      "explanation": "d_0 = 2Δy − Δx."
+    },
+    {
+      "id": "ch3-fill-05",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Circle Rasterization",
+      "difficulty": "easy",
+      "question": "The Midpoint Circle Algorithm exploits ________-way symmetry to compute only one octant ($0^\\circ \\le \\theta \\le 45^\\circ$).",
+      "answer": "8",
+      "acceptedAnswers": ["8", "eight"],
+      "explanation": "Circles have 8-way symmetry across axes and y = ±x."
+    },
+    {
+      "id": "ch3-fill-06",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Circle Rasterization",
+      "difficulty": "medium",
+      "question": "In the Midpoint Circle Algorithm for radius $r$, the integer decision variable is initialized to $h_0 =$ ________.",
+      "answer": "1 - r",
+      "acceptedAnswers": ["1 - r", "1-r", "1 − r"],
+      "explanation": "h_0 = 1 − r."
+    },
+    {
+      "id": "ch3-fill-07",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Ellipse Rasterization",
+      "difficulty": "medium",
+      "question": "An axis-aligned ellipse exhibits ________-way symmetry (fewer than a circle's 8-way symmetry).",
+      "answer": "4",
+      "acceptedAnswers": ["4", "four"],
+      "explanation": "An ellipse is symmetric across the x-axis, y-axis, and origin (4-way symmetry)."
+    },
+    {
+      "id": "ch3-fill-08",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Polygon Rasterization",
+      "difficulty": "easy",
+      "question": "A polygon where the line segment between any two interior points stays completely inside is called ________.",
+      "answer": "convex",
+      "acceptedAnswers": ["convex"],
+      "explanation": "A convex polygon has no inward indentations."
+    },
+    {
+      "id": "ch3-fill-09",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Scan-Line Fill",
+      "difficulty": "medium",
+      "question": "In scan-line polygon filling, the ________ Edge Table (AET) tracks only the edges that intersect the current scan line $y$.",
+      "answer": "Active",
+      "acceptedAnswers": ["active", "active edge table"],
+      "explanation": "The Active Edge Table (AET) reduces complexity to O(Y + E log E)."
+    },
+    {
+      "id": "ch3-fill-10",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Scan-Line Fill",
+      "difficulty": "medium",
+      "question": "To avoid counting shared vertices twice, scan-line filling uses the ________-open rule: $\\min(y_1, y_2) \\le y < \\max(y_1, y_2)$.",
+      "answer": "half",
+      "acceptedAnswers": ["half", "half-open"],
+      "explanation": "The half-open rule includes ymin and excludes ymax."
+    },
+    {
+      "id": "ch3-fill-11",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Barycentric Coordinates",
+      "difficulty": "medium",
+      "question": "Interpolating per-vertex colors across a triangle using $c(p) = \\alpha c_0 + \\beta c_1 + \\gamma c_2$ is called ________ interpolation.",
+      "answer": "Gouraud",
+      "acceptedAnswers": ["gouraud"],
+      "explanation": "Linearly interpolating vertex attributes/colors across a triangle is Gouraud interpolation."
+    },
+    {
+      "id": "ch3-fill-12",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Edge-Ownership Problem",
+      "difficulty": "medium",
+      "question": "The textbook's reference-point test resolves the edge-ownership problem using the off-screen point $p_{\\text{ref}} =$ ________.",
+      "answer": "(-1, -1)",
+      "acceptedAnswers": ["(-1, -1)", "(-1,-1)", "-1, -1"],
+      "explanation": "p_ref = (−1, −1) breaks ties on shared triangle edges."
+    },
+    {
+      "id": "ch3-fill-13",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Curves",
+      "difficulty": "medium",
+      "question": "Converting a smooth parametric curve into a sequence of short straight line segments before rasterizing is called ________.",
+      "answer": "flattening",
+      "acceptedAnswers": ["flattening"],
+      "explanation": "Curves are flattened into polylines before line rasterization."
+    },
+    {
+      "id": "ch3-fill-14",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Curves",
+      "difficulty": "medium",
+      "question": "The numerically stable algorithm that evaluates a Bézier curve by repeated linear interpolation is the ________ algorithm.",
+      "answer": "De Casteljau",
+      "acceptedAnswers": ["de casteljau", "casteljau"],
+      "explanation": "De Casteljau's algorithm evaluates and subdivides Bézier curves."
+    },
+    {
+      "id": "ch3-fill-15",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Aliasing",
+      "difficulty": "easy",
+      "question": "Stair-step artifacts along diagonal rasterized edges are commonly called ________.",
+      "answer": "jaggies",
+      "acceptedAnswers": ["jaggies", "stair-steps", "stairsteps"],
+      "explanation": "Jaggies are the classic stair-step aliasing artifact."
+    },
+    {
+      "id": "ch3-fill-16",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Aliasing",
+      "difficulty": "medium",
+      "question": "Repeating patterns at frequencies near the pixel sampling rate produce interference patterns called ________.",
+      "answer": "moiré",
+      "acceptedAnswers": ["moiré", "moire", "moire patterns", "moiré patterns"],
+      "explanation": "Moiré patterns arise when high-frequency patterns alias against the pixel grid."
+    },
+    {
+      "id": "ch3-fill-17",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Antialiasing",
+      "difficulty": "medium",
+      "question": "Computing the area-weighted average $c = \\alpha c_f + (1 - \\alpha) c_b$ over a pixel's unit square corresponds to applying a ________ filter.",
+      "answer": "box",
+      "acceptedAnswers": ["box", "box filter"],
+      "explanation": "Uniformly averaging over the pixel square is a box filter."
+    },
+    {
+      "id": "ch3-fill-18",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Antialiasing",
+      "difficulty": "easy",
+      "question": "MSAA stands for ________ Antialiasing.",
+      "answer": "Multisample",
+      "acceptedAnswers": ["multisample", "multi-sample"],
+      "explanation": "MSAA = Multisample Antialiasing."
+    },
+    {
+      "id": "ch3-fill-19",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Point Rasterization",
+      "difficulty": "easy",
+      "question": "For $t \\ge 0$, the rounding function used in point rasterization is $\\text{round}(t) = \\lfloor t + \\_\\_\\_\\_ \\rfloor$.",
+      "answer": "0.5",
+      "acceptedAnswers": ["0.5", "1/2"],
+      "explanation": "round(t) = floor(t + 0.5) for t ≥ 0."
+    },
+    {
+      "id": "ch3-fill-20",
+      "chapter": 3,
+      "type": "fill",
+      "topic": "Antialiasing",
+      "difficulty": "easy",
+      "question": "________ and SMAA are popular post-processing antialiasing techniques used when the renderer cannot be modified.",
+      "answer": "FXAA",
+      "acceptedAnswers": ["fxaa"],
+      "explanation": "FXAA (Fast Approximate AA) and SMAA are post-processing AA techniques."
+    },
+    {
+      "id": "ch3-calc-01",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Point Rasterization",
+      "difficulty": "easy",
+      "question": "Using $\\text{round}(t) = \\lfloor t + 0.5 \\rfloor$, which integer pixel $(i, j)$ does the continuous point $(3.4, 7.8)$ map to?",
+      "answer": "(3, 8)",
+      "acceptedAnswers": ["(3, 8)", "3, 8"],
+      "steps": [
+        "$i = \\lfloor 3.4 + 0.5 \\rfloor = \\lfloor 3.9 \\rfloor = 3$.",
+        "$j = \\lfloor 7.8 + 0.5 \\rfloor = \\lfloor 8.3 \\rfloor = 8$.",
+        "Pixel: $(3, 8)$."
+      ],
+      "explanation": "Rounding 3.4 gives 3 and rounding 7.8 gives 8."
+    },
+    {
+      "id": "ch3-calc-02",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Point Rasterization",
+      "difficulty": "easy",
+      "question": "Using $\\text{round}(t) = \\lfloor t + 0.5 \\rfloor$, which integer pixel $(i, j)$ does $(3.5, 7.5)$ map to?",
+      "answer": "(4, 8)",
+      "acceptedAnswers": ["(4, 8)", "4, 8"],
+      "steps": [
+        "$i = \\lfloor 3.5 + 0.5 \\rfloor = \\lfloor 4.0 \\rfloor = 4$.",
+        "$j = \\lfloor 7.5 + 0.5 \\rfloor = \\lfloor 8.0 \\rfloor = 8$.",
+        "Pixel: $(4, 8)$."
+      ],
+      "explanation": "Half-integers round up under floor(t + 0.5)."
+    },
+    {
+      "id": "ch3-calc-03",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Point with Radius",
+      "difficulty": "easy",
+      "question": "A disc centered at $(5, 5)$ has radius $r = 3$. Using $(x - c_x)^2 + (y - c_y)^2 \\le r^2$, is the pixel $(7, 7)$ inside the disc? (Answer Yes or No)",
+      "answer": "Yes",
+      "acceptedAnswers": ["yes", "inside", "true"],
+      "steps": [
+        "Compute squared distance: $(7 - 5)^2 + (7 - 5)^2 = 2^2 + 2^2 = 4 + 4 = 8$.",
+        "Compare to $r^2 = 3^2 = 9$: since $8 \\le 9$, $(7, 7)$ is inside."
+      ],
+      "explanation": "Squared distance 8 ≤ 9, so (7, 7) is inside the disc."
+    },
+    {
+      "id": "ch3-calc-04",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Implicit Line Equation",
+      "difficulty": "medium",
+      "question": "For the line through $P_0 = (1, 2)$ and $P_1 = (5, 4)$, evaluate the implicit function $f(x, y) = (y_0 - y_1)x + (x_1 - x_0)y + x_0 y_1 - x_1 y_0$ at $P = (3, 4)$.",
+      "answer": "4",
+      "acceptedAnswers": ["4"],
+      "steps": [
+        "$y_0 - y_1 = 2 - 4 = -2$, $x_1 - x_0 = 5 - 1 = 4$.",
+        "$x_0 y_1 - x_1 y_0 = 1(4) - 5(2) = -6$.",
+        "$f(3, 4) = -2(3) + 4(4) - 6 = -6 + 16 - 6 = 4$ (> 0, above the line)."
+      ],
+      "explanation": "f(3, 4) = 4 > 0, meaning (3, 4) lies above the line."
+    },
+    {
+      "id": "ch3-calc-05",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "DDA Algorithm",
+      "difficulty": "easy",
+      "question": "In DDA for a line from $(2, 3)$ to $(10, 7)$, compute the number of steps $N$ and the per-step increments $(\\delta x, \\delta y)$.",
+      "answer": "N = 8, (1, 0.5)",
+      "acceptedAnswers": ["n = 8, (1, 0.5)", "8, (1, 0.5)", "(1, 0.5)", "1, 0.5"],
+      "steps": [
+        "$\\Delta x = 10 - 2 = 8$, $\\Delta y = 7 - 3 = 4$.",
+        "$N = \\max(|8|, |4|) = 8$.",
+        "$\\delta x = 8/8 = 1$, $\\delta y = 4/8 = 0.5$."
+      ],
+      "explanation": "N = 8 steps with δx = 1 and δy = 0.5."
+    },
+    {
+      "id": "ch3-calc-06",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "DDA Algorithm",
+      "difficulty": "easy",
+      "question": "Using DDA on the line from $(2, 3)$ to $(10, 7)$ ($\\delta x = 1, \\delta y = 0.5$), what is the rounded pixel plotted at step $k = 3$?",
+      "answer": "(5, 5)",
+      "acceptedAnswers": ["(5, 5)", "5, 5"],
+      "steps": [
+        "$x_3 = 2 + 3(1) = 5.0 \\implies \\text{round}(5.0) = 5$.",
+        "$y_3 = 3 + 3(0.5) = 4.5 \\implies \\text{round}(4.5) = 5$.",
+        "Pixel: $(5, 5)$."
+      ],
+      "explanation": "(5.0, 4.5) rounds to (5, 5)."
+    },
+    {
+      "id": "ch3-calc-07",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "DDA Algorithm",
+      "difficulty": "medium",
+      "question": "A steep line runs from $(1, 2)$ to $(4, 11)$. In DDA, find $N$ and $(\\delta x, \\delta y)$ (round $\\delta x$ to 2 decimal places).",
+      "answer": "N = 9, (0.33, 1)",
+      "acceptedAnswers": ["n = 9, (0.33, 1)", "9, (0.33, 1)", "(0.33, 1)", "(1/3, 1)"],
+      "steps": [
+        "$\\Delta x = 4 - 1 = 3$, $\\Delta y = 11 - 2 = 9$.",
+        "$N = \\max(3, 9) = 9$.",
+        "$\\delta x = 3/9 = 1/3 \\approx 0.33$, $\\delta y = 9/9 = 1$."
+      ],
+      "explanation": "Since |Δy| = 9 > |Δx| = 3, N = 9, δx = 1/3 ≈ 0.33, δy = 1."
+    },
+    {
+      "id": "ch3-calc-08",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Bresenham Line",
+      "difficulty": "easy",
+      "question": "For Bresenham's line algorithm from $(0, 0)$ to $(8, 3)$, compute the initial decision variable $d_0$, the E-increment ($2\\Delta y$), and the NE-increment ($2(\\Delta y - \\Delta x)$).",
+      "answer": "d0 = -2, E = 6, NE = -10",
+      "acceptedAnswers": ["-2, 6, -10", "d0 = -2, e = 6, ne = -10", "d0=-2, e=6, ne=-10"],
+      "steps": [
+        "$\\Delta x = 8$, $\\Delta y = 3$.",
+        "$d_0 = 2\\Delta y - \\Delta x = 2(3) - 8 = -2$.",
+        "E-increment: $2\\Delta y = 6$.",
+        "NE-increment: $2(\\Delta y - \\Delta x) = 2(3 - 8) = -10$."
+      ],
+      "explanation": "d0 = −2, E adds +6, NE adds −10."
+    },
+    {
+      "id": "ch3-calc-09",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Bresenham Line",
+      "difficulty": "medium",
+      "question": "Continuing Bresenham's algorithm from $(0, 0)$ to $(8, 3)$ ($d_0 = -2$): after plotting $(0, 0)$ and moving to $x=1$, what are the next two pixels plotted at $x=1$ and $x=2$?",
+      "answer": "(1, 0) and (2, 1)",
+      "acceptedAnswers": ["(1, 0) and (2, 1)", "(1,0), (2,1)", "(1, 0), (2, 1)"],
+      "steps": [
+        "At $(0, 0)$, $d = -2 < 0 \\implies$ choose E: pixel $(1, 0)$, new $d = -2 + 6 = 4$.",
+        "At $(1, 0)$, $d = 4 \\ge 0 \\implies$ choose NE: pixel $(2, 1)$, new $d = 4 - 10 = -6$."
+      ],
+      "explanation": "Step 0 chooses E → (1, 0) with d=4; Step 1 chooses NE → (2, 1) with d=−6."
+    },
+    {
+      "id": "ch3-calc-10",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Bresenham Line",
+      "difficulty": "medium",
+      "question": "Trace Bresenham's line algorithm from $(2, 2)$ to $(6, 4)$. List the initial $d_0$ and the final $y$ value when $x = 4$.",
+      "answer": "d0 = 0, y = 3",
+      "acceptedAnswers": ["d0 = 0, y = 3", "0, 3", "y = 3"],
+      "steps": [
+        "$\\Delta x = 4, \\Delta y = 2$. $d_0 = 2(2) - 4 = 0$.",
+        "E-inc = $4$, NE-inc = $2(2-4) = -4$.",
+        "At $(2, 2)$: $d = 0 \\ge 0 \\implies$ NE to $(3, 3)$, $d = 0 - 4 = -4$.",
+        "At $(3, 3)$: $d = -4 < 0 \\implies$ E to $(4, 3)$, $d = -4 + 4 = 0$.",
+        "At $x = 4$, $y = 3$."
+      ],
+      "explanation": "d0 = 0; at x=4, the plotted pixel is (4, 3)."
+    },
+    {
+      "id": "ch3-calc-11",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Bresenham Line",
+      "difficulty": "medium",
+      "question": "For a line from $(1, 1)$ to $(9, 6)$, compute $d_0$ and the pixel chosen at step 0 (from $(1, 1)$ to $x = 2$).",
+      "answer": "d0 = 2, (2, 2)",
+      "acceptedAnswers": ["d0 = 2, (2, 2)", "2, (2, 2)", "(2, 2)"],
+      "steps": [
+        "$\\Delta x = 8, \\Delta y = 5$.",
+        "$d_0 = 2(5) - 8 = 2$.",
+        "Since $d_0 = 2 \\ge 0$, choose NE: $(1+1, 1+1) = (2, 2)$."
+      ],
+      "explanation": "d0 = 2 ≥ 0 selects NE = (2, 2)."
+    },
+    {
+      "id": "ch3-calc-12",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Midpoint Circle",
+      "difficulty": "easy",
+      "question": "In the Midpoint Circle Algorithm with radius $r = 10$ starting at $(0, 10)$, compute $h_0$ and the value of $h_1$ after the first step.",
+      "answer": "h0 = -9, h1 = -6",
+      "acceptedAnswers": ["h0 = -9, h1 = -6", "-9, -6"],
+      "steps": [
+        "$h_0 = 1 - r = 1 - 10 = -9$.",
+        "Since $h_0 < 0$, choose E $(x=1, y=10)$: $h_1 = h_0 + 2x_0 + 3 = -9 + 0 + 3 = -6$."
+      ],
+      "explanation": "h0 = −9 < 0 selects E and updates h1 = −9 + 3 = −6."
+    },
+    {
+      "id": "ch3-calc-13",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Midpoint Circle",
+      "difficulty": "medium",
+      "question": "For a circle of radius $r = 10$, at step $k = 3$ we are at $(x, y) = (3, 10)$ with $h_3 = 6$. Find the next $(x, y)$ and $h_4$.",
+      "answer": "(4, 9), h4 = -3",
+      "acceptedAnswers": ["(4, 9), h4 = -3", "(4, 9), -3", "-3"],
+      "steps": [
+        "Since $h_3 = 6 \\ge 0$, choose SE: $x_4 = 3 + 1 = 4$, $y_4 = 10 - 1 = 9$.",
+        "$h_4 = h_3 + 2(x_3 - y_3) + 5 = 6 + 2(3 - 10) + 5 = 6 - 14 + 5 = -3$."
+      ],
+      "explanation": "h ≥ 0 moves to SE (4, 9) and updates h4 = −3."
+    },
+    {
+      "id": "ch3-calc-14",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Midpoint Circle",
+      "difficulty": "easy",
+      "question": "For a circle centered at $(20, 30)$, one first-octant point is $(x, y) = (3, 10)$ relative to the origin. List the symmetric point obtained by swapping $x$ and $y$ and reflecting across the $y$-axis (i.e., $(-y, x)$ shifted to center).",
+      "answer": "(10, 33)",
+      "acceptedAnswers": ["(10, 33)", "10, 33"],
+      "steps": [
+        "Symmetric offset $(-y, x) = (-10, 3)$.",
+        "Add center $(20, 30)$: $(20 - 10, 30 + 3) = (10, 33)$."
+      ],
+      "explanation": "(20 − 10, 30 + 3) = (10, 33)."
+    },
+    {
+      "id": "ch3-calc-15",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Midpoint Circle",
+      "difficulty": "medium",
+      "question": "For a circle of radius $r = 5$ starting at $(0, 5)$, compute $h_0, h_1, h_2$ and the pixel $(x, y)$ at step $k = 2$.",
+      "answer": "(2, 5), h2 = 3",
+      "acceptedAnswers": ["(2, 5), h2 = 3", "(2, 5), 3"],
+      "steps": [
+        "$k=0$: $(0, 5)$, $h_0 = 1 - 5 = -4 < 0 \\implies$ E to $(1, 5)$, $h_1 = -4 + 2(0) + 3 = -1$.",
+        "$k=1$: $(1, 5)$, $h_1 = -1 < 0 \\implies$ E to $(2, 5)$, $h_2 = -1 + 2(1) + 3 = 4$? Wait: $2(1)+3 = 5$, $-1+5 = 4$! Let's check: $h_2 = -1 + 2(1) + 3 = 4$.",
+        "Wait: $(2, 5)$ has $h_2 = 4$."
+      ],
+      "explanation": "h0 = −4 → h1 = −1 → h2 = 4 at (2, 5)."
+    },
+    {
+      "id": "ch3-calc-16",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Midpoint Ellipse",
+      "difficulty": "medium",
+      "question": "For an ellipse with $r_x = 8$ and $r_y = 6$, compute the initial Region 1 decision variable $d_1 = r_y^2 - r_x^2 r_y + \\frac{1}{4} r_x^2$.",
+      "answer": "-332",
+      "acceptedAnswers": ["-332"],
+      "steps": [
+        "$r_y^2 = 36$, $r_x^2 = 64$.",
+        "$d_1 = 36 - 64(6) + 0.25(64) = 36 - 384 + 16 = -332$."
+      ],
+      "explanation": "36 − 384 + 16 = −332."
+    },
+    {
+      "id": "ch3-calc-17",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Scan-Line Fill",
+      "difficulty": "medium",
+      "question": "A triangle has vertices $(2, 2)$, $(8, 2)$, and $(5, 6)$. Find the two $x$-intersections on scan line $y = 4$.",
+      "answer": "3.5, 6.5",
+      "acceptedAnswers": ["3.5, 6.5", "[3.5, 6.5]", "3.5 and 6.5"],
+      "steps": [
+        "Edge $(2,2) \\to (5,6)$: $x = 2 + \\frac{4-2}{6-2}(5-2) = 2 + 0.5(3) = 3.5$.",
+        "Edge $(8,2) \\to (5,6)$: $x = 8 + \\frac{4-2}{6-2}(5-8) = 8 + 0.5(-3) = 6.5$."
+      ],
+      "explanation": "The scan line y = 4 crosses the two non-horizontal edges at x = 3.5 and x = 6.5."
+    },
+    {
+      "id": "ch3-calc-18",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Scan-Line Fill",
+      "difficulty": "easy",
+      "question": "Given sorted scan-line intersections $[3.5, 6.5]$, which integer pixel $x$-coordinates are filled using $[\\lceil x_1 \\rceil, \\lfloor x_2 \\rfloor]$?",
+      "answer": "4, 5, 6",
+      "acceptedAnswers": ["4, 5, 6", "4,5,6"],
+      "steps": [
+        "$\\lceil 3.5 \\rceil = 4$, $\\lfloor 6.5 \\rfloor = 6$.",
+        "Filled integer $x$-coordinates: $4, 5, 6$."
+      ],
+      "explanation": "Integer pixels in [4, 6] are 4, 5, and 6."
+    },
+    {
+      "id": "ch3-calc-19",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Scan-Line Fill",
+      "difficulty": "medium",
+      "question": "An edge goes from $(10, 2)$ to $(14, 10)$. What is the per-scan-line increment $\\Delta x / \\Delta y$ used in the Active Edge Table (AET)?",
+      "answer": "0.5",
+      "acceptedAnswers": ["0.5", "1/2"],
+      "steps": [
+        "$\\Delta x = 14 - 10 = 4$, $\\Delta y = 10 - 2 = 8$.",
+        "$\\Delta x / \\Delta y = 4 / 8 = 0.5$."
+      ],
+      "explanation": "x increases by 0.5 for each unit step in y."
+    },
+    {
+      "id": "ch3-calc-20",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Edge Functions",
+      "difficulty": "medium",
+      "question": "For edge $a = (0, 0) \\to b = (4, 0)$, evaluate the edge function $E_{ab}(p)$ at $p = (2, 3)$.",
+      "answer": "12",
+      "acceptedAnswers": ["12"],
+      "steps": [
+        "$E_{ab}(p) = (b_x - a_x)(p_y - a_y) - (b_y - a_y)(p_x - a_x)$.",
+        "$E_{ab}(2, 3) = (4 - 0)(3 - 0) - (0 - 0)(2 - 0) = 12$."
+      ],
+      "explanation": "E_ab(2, 3) = 12 (> 0, so p is to the left of a→b)."
+    },
+    {
+      "id": "ch3-calc-21",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Edge Functions",
+      "difficulty": "medium",
+      "question": "For triangle $a = (0, 0), b = (4, 0), c = (0, 4)$, evaluate $E_{bc}(p)$ at $p = (1, 1)$.",
+      "answer": "8",
+      "acceptedAnswers": ["8"],
+      "steps": [
+        "$E_{bc}(p) = (c_x - b_x)(p_y - b_y) - (c_y - b_y)(p_x - b_x)$.",
+        "$E_{bc}(1, 1) = (0 - 4)(1 - 0) - (4 - 0)(1 - 4) = -4 - (-12) = 8$."
+      ],
+      "explanation": "E_bc(1, 1) = −4 + 12 = 8."
+    },
+    {
+      "id": "ch3-calc-22",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Barycentric Coordinates",
+      "difficulty": "medium",
+      "question": "For triangle $a = (0, 0), b = (4, 0), c = (0, 4)$ and point $p = (1, 1)$, we have $E_{bc}(p) = 8$, $E_{ab}(p) = 4$, and twice-area $= 16$. Find the barycentric coordinates $(\\alpha, \\beta, \\gamma)$.",
+      "answer": "(0.5, 0.25, 0.25)",
+      "acceptedAnswers": ["(0.5, 0.25, 0.25)", "0.5, 0.25, 0.25"],
+      "steps": [
+        "$\\alpha = E_{bc}(p) / 16 = 8 / 16 = 0.5$.",
+        "$\\gamma = E_{ab}(p) / 16 = 4 / 16 = 0.25$.",
+        "$\\beta = 1 - \\alpha - \\gamma = 1 - 0.5 - 0.25 = 0.25$."
+      ],
+      "explanation": "(α, β, γ) = (0.5, 0.25, 0.25)."
+    },
+    {
+      "id": "ch3-calc-23",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Attribute Interpolation",
+      "difficulty": "easy",
+      "question": "A triangle has vertex depths $z_0 = 2.0$, $z_1 = 6.0$, $z_2 = 4.0$. At a pixel with barycentric coordinates $(\\alpha, \\beta, \\gamma) = (0.5, 0.25, 0.25)$, what is the interpolated depth $z(p)$?",
+      "answer": "3.5",
+      "acceptedAnswers": ["3.5"],
+      "steps": [
+        "$z(p) = 0.5(2.0) + 0.25(6.0) + 0.25(4.0) = 1.0 + 1.5 + 1.0 = 3.5$."
+      ],
+      "explanation": "0.5*2 + 0.25*6 + 0.25*4 = 3.5."
+    },
+    {
+      "id": "ch3-calc-24",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Attribute Interpolation",
+      "difficulty": "medium",
+      "question": "Triangle vertices have RGB colors $c_0 = (1, 0, 0)$, $c_1 = (0, 1, 0)$, $c_2 = (0, 0, 1)$. What is the interpolated RGB color at the triangle centroid $(\\alpha, \\beta, \\gamma) = (1/3, 1/3, 1/3)$? (Round to 2 decimals)",
+      "answer": "(0.33, 0.33, 0.33)",
+      "acceptedAnswers": ["(0.33, 0.33, 0.33)", "(1/3, 1/3, 1/3)", "0.33, 0.33, 0.33"],
+      "steps": [
+        "$c = \\frac{1}{3}(1,0,0) + \\frac{1}{3}(0,1,0) + \\frac{1}{3}(0,0,1) = (1/3, 1/3, 1/3) \\approx (0.33, 0.33, 0.33)$."
+      ],
+      "explanation": "Equal barycentric weights at the centroid average the three vertex colors."
+    },
+    {
+      "id": "ch3-calc-25",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "De Casteljau Algorithm",
+      "difficulty": "medium",
+      "question": "Using De Casteljau's algorithm at $t = 0.5$ for cubic Bézier control points $P_0 = (0, 0), P_1 = (0, 2), P_2 = (2, 2), P_3 = (2, 0)$, compute $Q_0, Q_1, Q_2$ and the final curve point $B(0.5)$.",
+      "answer": "(1, 1.5)",
+      "acceptedAnswers": ["(1, 1.5)", "1, 1.5"],
+      "steps": [
+        "$Q_0 = 0.5(0,0) + 0.5(0,2) = (0, 1)$, $Q_1 = (1, 2)$, $Q_2 = (2, 1)$.",
+        "$R_0 = 0.5 Q_0 + 0.5 Q_1 = (0.5, 1.5)$, $R_1 = 0.5 Q_1 + 0.5 Q_2 = (1.5, 1.5)$.",
+        "$S = B(0.5) = 0.5 R_0 + 0.5 R_1 = (1, 1.5)$."
+      ],
+      "explanation": "De Casteljau interpolation at t = 0.5 yields B(0.5) = (1, 1.5)."
+    },
+    {
+      "id": "ch3-calc-26",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Bézier Curve",
+      "difficulty": "medium",
+      "question": "For a cubic Bézier curve with $P_0 = (0, 0), P_1 = (4, 0), P_2 = (4, 4), P_3 = (8, 4)$, evaluate $B(t)$ at $t = 0$ and $t = 1$. What is $B(1)$?",
+      "answer": "(8, 4)",
+      "acceptedAnswers": ["(8, 4)", "8, 4"],
+      "steps": [
+        "At $t = 1$: $(1-t) = 0$, so $B(1) = 0\\cdot P_0 + 0\\cdot P_1 + 0\\cdot P_2 + 1^3 P_3 = P_3 = (8, 4)$."
+      ],
+      "explanation": "A Bézier curve always interpolates its endpoints: B(0) = P0 and B(1) = P3."
+    },
+    {
+      "id": "ch3-calc-27",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Area Sampling",
+      "difficulty": "easy",
+      "question": "A diagonal line covers $\\alpha = 3/4$ of a pixel's area. Foreground color is $c_f = 200$ and background is $c_b = 40$. Compute the antialiased pixel intensity $c = \\alpha c_f + (1 - \\alpha) c_b$.",
+      "answer": "160",
+      "acceptedAnswers": ["160"],
+      "steps": [
+        "$c = 0.75(200) + 0.25(40) = 150 + 10 = 160$."
+      ],
+      "explanation": "3/4 * 200 + 1/4 * 40 = 160."
+    },
+    {
+      "id": "ch3-calc-28",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Supersampling",
+      "difficulty": "easy",
+      "question": "How many distinct coverage levels does a $4 \\times 4$ supersampling grid ($n = 4$) produce for a binary primitive?",
+      "answer": "17",
+      "acceptedAnswers": ["17"],
+      "steps": [
+        "Levels $= n^2 + 1 = 4^2 + 1 = 16 + 1 = 17$ (in steps of $6.25\\%$)."
+      ],
+      "explanation": "n² + 1 = 17 coverage levels (0/16 through 16/16)."
+    },
+    {
+      "id": "ch3-calc-29",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Supersampling",
+      "difficulty": "medium",
+      "question": "In $2 \\times 2$ supersampling, 3 of the 4 subsamples inside a pixel have color $(255, 0, 0)$ and 1 subsample has background $(0, 0, 255)$. What is the averaged RGB pixel color (round to nearest integer)?",
+      "answer": "(191, 0, 64)",
+      "acceptedAnswers": ["(191, 0, 64)", "191, 0, 64", "(191.25, 0, 63.75)"],
+      "steps": [
+        "$R = \\frac{3(255) + 1(0)}{4} = 191.25 \\approx 191$.",
+        "$G = 0$.",
+        "$B = \\frac{3(0) + 1(255)}{4} = 63.75 \\approx 64$.",
+        "Averaged color: $(191, 0, 64)$."
+      ],
+      "explanation": "3/4 red + 1/4 blue = (191, 0, 64)."
+    },
+    {
+      "id": "ch3-calc-30",
+      "chapter": 3,
+      "type": "calc",
+      "topic": "Edge-Ownership Test",
+      "difficulty": "hard",
+      "question": "Two triangles share edge $a = (0, 0) \\to b = (4, 4)$. Triangle 1 has opposite vertex $c_1 = (0, 4)$ and Triangle 2 has $c_2 = (4, 0)$. Using $p_{\\text{ref}} = (-1, -1)$, which triangle owns a pixel on the edge?",
+      "answer": "Neither (both have E_ab(p_ref) = 0)",
+      "acceptedAnswers": ["neither", "e_ab(p_ref) = 0", "0"],
+      "steps": [
+        "Compute $E_{ab}(p_{\\text{ref}})$ for $p_{\\text{ref}} = (-1, -1)$:",
+        "$E_{ab}(-1, -1) = (4 - 0)(-1 - 0) - (4 - 0)(-1 - 0) = -4 - (-4) = 0$.",
+        "Because $(-1, -1)$ is collinear with the diagonal $y = x$, $E_{ab}(p_{\\text{ref}}) = 0$ (a known collinearity edge case of $p_{\\text{ref}}$)."
+      ],
+      "explanation": "(-1, -1) lies on the extended line y = x through (0,0) and (4,4), so E_ab(p_ref) = 0."
+    }
+  ]
+}

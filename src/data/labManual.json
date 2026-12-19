@@ -1,0 +1,118 @@
+{
+  "id": "lab",
+  "title": "Computer Graphics Lab Manual",
+  "subtitle": "C / graphics.h experiments, algorithms, code implementations, and VIVA reference",
+  "sourceFile": "Computer Graphics Lab Manual.pdf",
+  "overview": "A practical 143-page lab companion implementing core Computer Graphics algorithms in C using Turbo C / BGI graphics.h, alongside keyframe animation concepts, VIVA questions, and graphics.h function references.",
+  "setupCode": "#include <stdio.h>\n#include <graphics.h>\n#include <conio.h>\n\nvoid main() {\n    int gd = DETECT, gm;\n    initgraph(&gd, &gm, \"C:\\\\TurboC3\\\\BGI\");\n    line(100, 100, 200, 200);\n    getch();\n    closegraph();\n}",
+  "experiments": [
+    {
+      "number": 1,
+      "title": "Digital Differential Analyzer (DDA) Algorithm",
+      "chapterLink": 3,
+      "aim": "Implement the DDA incremental scan-conversion algorithm to draw a line segment between (x1, y1) and (x2, y2).",
+      "keyIdea": "Step along the dominant axis (steps = max(|dx|, |dy|)) by 1 pixel and increment the other axis by dx/steps or dy/steps, plotting rounded coordinates via putpixel(round(x), round(y), color).",
+      "snippet": "dx = x2 - x1; dy = y2 - y1;\nsteps = (abs(dx) > abs(dy)) ? abs(dx) : abs(dy);\nxincr = dx / (float)steps;\nyincr = dy / (float)steps;\nx = x1; y = y1;\nfor (k = 0; k < steps; k++) {\n    putpixel(round(x), round(y), WHITE);\n    x += xincr; y += yincr;\n}"
+    },
+    {
+      "number": 2,
+      "title": "Bresenham's Line Drawing Algorithm",
+      "chapterLink": 3,
+      "aim": "Rasterize a line using integer-only arithmetic without floating-point rounding drift.",
+      "keyIdea": "Initialize decision parameter p = 2*dy - dx. At each x step, if p < 0 plot (x+1, y) and add 2*dy; else plot (x+1, y+1) and add 2*(dy - dx).",
+      "snippet": "p = 2 * dy - dx;\nwhile (x < x2) {\n    x++;\n    if (p < 0) p += 2 * dy;\n    else { y++; p += 2 * (dy - dx); }\n    putpixel(x, y, WHITE);\n}"
+    },
+    {
+      "number": 3,
+      "title": "Midpoint Circle Generation Algorithm",
+      "chapterLink": 3,
+      "aim": "Generate a discrete circle of radius r centered at (xc, yc) using 8-way symmetry.",
+      "keyIdea": "Start at (0, r) with h = 1 - r. Mirror each computed point into all 8 octants: (xc±x, yc±y) and (xc±y, yc±x). Loop while x <= y.",
+      "snippet": "x = 0; y = r; p = 1 - r;\nwhile (x <= y) {\n    plot8(xc, yc, x, y);\n    x++;\n    if (p < 0) p += 2 * x + 1;\n    else { y--; p += 2 * (x - y) + 1; }\n}"
+    },
+    {
+      "number": 4,
+      "title": "Ellipse Generation Algorithm",
+      "chapterLink": 3,
+      "aim": "Draw an axis-aligned ellipse with radii rx and ry using 4-way symmetry across two regions.",
+      "keyIdea": "Region 1 steps x while 2*ry²*x < 2*rx²*y; Region 2 steps y until y == 0. Each point (x, y) is mirrored to 4 quadrants: (xc±x, yc±y).",
+      "snippet": "// 4-way symmetry plotting\nputpixel(xc + x, yc + y, WHITE);\nputpixel(xc - x, yc + y, WHITE);\nputpixel(xc + x, yc - y, WHITE);\nputpixel(xc - x, yc - y, WHITE);"
+    },
+    {
+      "number": 5,
+      "title": "Creating Various Types of Texts and Fonts",
+      "chapterLink": 1,
+      "aim": "Display styled text at screen coordinates using BGI font families, directions, and sizes.",
+      "keyIdea": "Configure font style with settextstyle(font, direction, charsize) and render strings with outtextxy(x, y, text).",
+      "snippet": "settextstyle(TRIPLEX_FONT, HORIZ_DIR, 4);\nouttextxy(100, 150, \"Computer Graphics\");"
+    },
+    {
+      "number": 6,
+      "title": "Creating Two-Dimensional Objects",
+      "chapterLink": 3,
+      "aim": "Compose 2D scenes using primitive functions such as line, rectangle, circle, arc, and drawpoly.",
+      "keyIdea": "Combine basic vector primitives from graphics.h to construct composite 2D diagrams and objects.",
+      "snippet": "rectangle(100, 100, 300, 220);\ncircle(200, 160, 40);\nline(100, 100, 200, 40);"
+    },
+    {
+      "number": 7,
+      "title": "Two-Dimensional Transformations",
+      "chapterLink": 2,
+      "aim": "Apply 2D translation, scaling, rotation, reflection, and shearing to polygon vertices.",
+      "keyIdea": "Compute new coordinates (x', y') using transformation equations (e.g., x' = x*cosθ - y*sinθ, y' = x*sinθ + y*cosθ) and redraw.",
+      "snippet": "// 2D Rotation by theta (radians)\nx_new = x * cos(theta) - y * sin(theta);\ny_new = x * sin(theta) + y * cos(theta);"
+    },
+    {
+      "number": 8,
+      "title": "Coloring the Pictures (Flood Fill & Boundary Fill)",
+      "chapterLink": 3,
+      "aim": "Fill closed 2D regions using setfillstyle, floodfill, and boundary-fill algorithms.",
+      "keyIdea": "Set a fill pattern and color via setfillstyle(SOLID_FILL, color), then fill from an interior seed point (x, y) using floodfill(x, y, border_color).",
+      "snippet": "setcolor(WHITE);\ncircle(200, 200, 50);\nsetfillstyle(SOLID_FILL, RED);\nfloodfill(200, 200, WHITE);"
+    },
+    {
+      "number": 9,
+      "title": "Three-Dimensional Transformations",
+      "chapterLink": 4,
+      "aim": "Perform 3D translation, scaling, and rotation on 3D objects projected onto a 2D viewport (e.g., bar3d).",
+      "keyIdea": "Extend 2D transforms with a z-axis and project 3D coordinates onto the 2D screen.",
+      "snippet": "bar3d(150, 150, 250, 250, 40, 1);"
+    },
+    {
+      "number": 10,
+      "title": "Curve Generation (Bézier Curves)",
+      "chapterLink": 3,
+      "aim": "Plot smooth cubic Bézier curves from 4 control points (P0, P1, P2, P3) by sampling t ∈ [0, 1].",
+      "keyIdea": "Evaluate B(t) = (1-t)³P0 + 3(1-t)²t P1 + 3(1-t)t² P2 + t³ P3 in small steps (e.g. dt = 0.001) and plot pixels.",
+      "snippet": "for (t = 0.0; t <= 1.0; t += 0.001) {\n    px = pow(1-t,3)*x[0] + 3*pow(1-t,2)*t*x[1] + 3*(1-t)*t*t*x[2] + pow(t,3)*x[3];\n    py = pow(1-t,3)*y[0] + 3*pow(1-t,2)*t*y[1] + 3*(1-t)*t*t*y[2] + pow(t,3)*y[3];\n    putpixel(px, py, YELLOW);\n}"
+    },
+    {
+      "number": 11,
+      "title": "Simple Animations Using Transformations",
+      "chapterLink": 4,
+      "aim": "Animate 2D objects (e.g., moving wheel, bouncing ball) using frame loops, delay(), and cleardevice().",
+      "keyIdea": "Update position/angle each iteration, clear the screen with cleardevice(), redraw, and pause briefly with delay(ms).",
+      "snippet": "for (x = 50; x < 500; x += 5) {\n    cleardevice();\n    circle(x, 200, 30);\n    delay(30);\n}"
+    },
+    {
+      "number": 12,
+      "title": "Key Frame Animation",
+      "chapterLink": 4,
+      "aim": "Create smooth motion by defining keyframe poses and interpolating intermediate frames (tweening).",
+      "keyIdea": "Specify start and end states at key timestamps and interpolate intermediate positions, scales, or rotations.",
+      "snippet": "// Linear interpolation between keyframe values\nfloat val = (1.0f - u) * v0 + u * v1;"
+    }
+  ],
+  "functions": [
+    { "name": "initgraph(&gd, &gm, path)", "desc": "Initializes the BGI graphics system; DETECT auto-detects the graphics driver." },
+    { "name": "putpixel(x, y, color)", "desc": "Plots a single pixel at integer coordinates (x, y) with the given color." },
+    { "name": "line(x1, y1, x2, y2)", "desc": "Draws a straight line segment between (x1, y1) and (x2, y2)." },
+    { "name": "circle(xc, yc, r)", "desc": "Draws a circle of radius r centered at (xc, yc)." },
+    { "name": "rectangle(l, t, r, b)", "desc": "Draws an axis-aligned rectangle from top-left (l, t) to bottom-right (r, b)." },
+    { "name": "setcolor(color)", "desc": "Sets the current drawing foreground color." },
+    { "name": "setfillstyle(pattern, color)", "desc": "Sets the fill pattern (e.g., SOLID_FILL) and fill color." },
+    { "name": "floodfill(x, y, border)", "desc": "Fills a closed region containing (x, y) bounded by border color." },
+    { "name": "cleardevice()", "desc": "Clears the graphics screen and resets the current position to (0, 0)." },
+    { "name": "closegraph()", "desc": "Shuts down the graphics system and restores text mode." }
+  ]
+}
