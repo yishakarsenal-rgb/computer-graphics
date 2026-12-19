@@ -20,8 +20,8 @@ export default function MathText({ text, className = '' }) {
   if (!text) return null;
   const str = String(text);
 
-  // Split on $$...$$, $...$, or `...`
-  const tokenRegex = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|`[^`\n]+?`)/g;
+  // Split on $$...$$, $...$, `...`, or **...**
+  const tokenRegex = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|`[^`\n]+?`|\*\*[^*\n]+?\*\*)/g;
   const parts = str.split(tokenRegex);
 
   return (
@@ -55,6 +55,13 @@ export default function MathText({ text, className = '' }) {
             >
               {part.slice(1, -1)}
             </code>
+          );
+        }
+        if (part.startsWith('**') && part.endsWith('**')) {
+          return (
+            <strong key={idx} className="font-semibold text-slate-900 dark:text-white">
+              {part.slice(2, -2)}
+            </strong>
           );
         }
         return <React.Fragment key={idx}>{part}</React.Fragment>;

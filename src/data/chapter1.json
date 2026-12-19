@@ -5,68 +5,108 @@
   "subtitle": "Graphics systems, display hardware, raster vs. vector, framebuffer, and the rendering pipeline",
   "sourceFile": "CHAPTER 1 — Introduction to Computer Graphics.pdf",
   "summary": {
-    "overview": "Introduces Computer Graphics as the synthesis of visual content from scene descriptions (geometry, materials, lights, cameras), contrasting it with Computer Vision (analysis / inverse graphics) and Image Processing (image-to-image transformation). Covers hardware/software components, display technologies, raster vs. vector representations, framebuffer memory, and the modern GPU rendering pipeline.",
-    "sections": [
-      {
-        "title": "Graphics vs. Image Processing vs. Computer Vision",
-        "points": [
-          "Computer Graphics (Synthesis): Input is a scene description (models, lights, camera); output is an image.",
-          "Image Processing: Input is an image; output is a modified image (sharpen, denoise, compress, post-processing).",
-          "Computer Vision (Analysis / Inverse Graphics): Input is an image or video; output is a symbolic description (objects, depth, motion).",
-          "Real-time graphics targets a fixed frame budget (e.g., ~16.7 ms at 60 fps), trading quality for speed; offline graphics prioritizes quality."
-        ]
-      },
-      {
-        "title": "Graphics Systems & Display Technologies",
-        "points": [
-          "Five major hardware elements: Input devices, CPU, GPU / Video Controller, Memory & Framebuffer, and Output devices.",
-          "Raster graphics store a 2D pixel grid in a framebuffer (resolution-dependent; JPEG, PNG, BMP); Vector graphics store mathematical paths and Bézier curves (resolution-independent; SVG, EPS, PDF).",
-          "CRT uses an electron gun and magnetic deflection coils on phosphor; LCD uses a backlight + liquid crystals + polarizers (TN, IPS, VA); OLED is self-emissive per pixel (true blacks, infinite contrast, burn-in risk).",
-          "Softcopy displays (monitors) use additive RGB and refresh continuously; hardcopy printers use subtractive CMYK and dpi."
-        ]
-      },
-      {
-        "title": "Framebuffer & Buffering Strategies",
-        "points": [
-          "Framebuffer stores pixel data: Color buffer (RGBA), Depth/Z-buffer (24/32-bit visibility), Stencil buffer (8-bit masks), and legacy Accumulation buffer.",
-          "Single buffering suffers from tearing/flicker; Double buffering separates Front (displayed) and Back (drawn) buffers, swapping during V-Blank.",
-          "Triple buffering adds a second back buffer to prevent pipeline stalls and reduce input latency."
-        ]
-      },
-      {
-        "title": "Modern Graphics Pipeline & Coordinate Spaces",
-        "points": [
-          "Stages: Application (CPU) → Vertex Shader → Tessellation/Geometry (optional) → Primitive Assembly → Clipping → Perspective Divide → Viewport Transform → Rasterizer → Fragment Shader → Depth/Stencil & Blending → Framebuffer.",
-          "Vertex coordinate spaces: Local/Model Space → World Space → View/Camera Space → Clip Space → Normalized Device Coordinates (NDC) → Window/Screen Space.",
-          "Rasterization projects geometry onto pixels (fast, real-time); Ray Tracing traces rays through pixels (physically accurate; accelerated by RT cores)."
-        ]
-      }
-    ],
+    "overview": "Chapter 1 establishes the foundational vocabulary and system architecture of Computer Graphics. It defines rendering as the synthesis of images from scene descriptions (geometry, materials, lights, cameras), distinguishes Computer Graphics from Image Processing and Computer Vision, compares Raster vs. Vector and Active vs. Passive systems, traces the 6 historical eras from Sketchpad (1963) to real-time RTX ray tracing (2018+), analyzes display hardware (CRT, LCD, LED, OLED, Projectors, Printers), derives display metrics (PPI, aspect ratio, refresh rate, color depth, framebuffer bandwidth), explains buffering strategies, and maps out the modern GPU rendering pipeline and coordinate spaces.",
     "formulas": [
       {
         "name": "Pixel Density (PPI)",
         "latex": "\\text{PPI} = \\frac{\\sqrt{W^2 + H^2}}{d_{\\text{inches}}}",
-        "description": "Diagonal pixel count divided by physical diagonal screen size in inches."
+        "description": "Diagonal pixel count divided by physical diagonal screen size in inches. Higher PPI = sharper image at the same viewing distance."
       },
       {
         "name": "Aspect Ratio",
         "latex": "\\text{Aspect Ratio} = \\frac{W}{H}",
-        "description": "Ratio of display/image width to height; used by projection matrices to prevent geometric distortion."
+        "description": "Ratio of width to height (e.g. 16:9 = 1.778, 16:10 = 1.6, 4:3 = 1.333). Used in projection matrices so circles don't stretch into ellipses."
       },
       {
-        "name": "Framebuffer Memory",
+        "name": "Framebuffer Memory (per frame)",
         "latex": "\\text{Bytes} = W \\times H \\times \\frac{\\text{bpp}}{8}",
-        "description": "Memory per frame for width W, height H, and color depth bpp (bits per pixel)."
+        "description": "Memory required for one frame at resolution W×H and color depth bpp. Multiply by 2 for double buffering or 3 for triple buffering."
+      },
+      {
+        "name": "Scan-Out Bandwidth",
+        "latex": "\\text{Bandwidth} = \\text{Frame Bytes} \\times \\text{FPS}",
+        "description": "Bytes per second transferred from the framebuffer to the display (e.g., 1080p @ 32-bit @ 60 fps ≈ 497.66 MB/s)."
       },
       {
         "name": "Linear Pixel Addressing",
-        "latex": "\\text{index} = y \\times W + x",
-        "description": "Maps 2D pixel coordinates (x, y) into a 1D framebuffer array."
+        "latex": "\\text{index} = y \\times W + x, \\quad \\text{byte\\_offset} = (y \\times W + x) \\times \\frac{\\text{bpp}}{8}",
+        "description": "Row-major mapping from 2D pixel coordinates (x, y) into a 1D framebuffer array."
       },
       {
-        "name": "Frame Time Budget",
-        "latex": "t_{\\text{frame}} = \\frac{1000\\text{ ms}}{\\text{FPS}}",
-        "description": "Maximum milliseconds available per frame to sustain a target frame rate."
+        "name": "Frame Time Budget & Color Levels",
+        "latex": "t_{\\text{frame}} = \\frac{1000\\text{ ms}}{\\text{FPS}}, \\quad \\text{Colors} = 2^{\\text{bpp}}",
+        "description": "Time budget per frame (60 fps = 16.67 ms; 120 fps = 8.33 ms) and total representable colors for bpp bits per pixel."
+      }
+    ],
+    "sections": [
+      {
+        "title": "1.1–1.2 Graphics vs. Image Processing vs. Computer Vision",
+        "points": [
+          "**Computer Graphics (Synthesis):** Input = scene description (models, materials, lights, cameras); Output = synthetic 2D image, video, or interactive display. Answers: 'What does this scene look like?'",
+          "**Image Processing (Image-to-Image):** Input = an existing image; Output = a modified image (sharpen, denoise, compress, blur/bloom post-processing).",
+          "**Computer Vision (Analysis / 'Inverse Graphics'):** Input = image or video; Output = symbolic scene description (objects, depth, motion, identity). Answers: 'What is in this image?'",
+          "**Real-Time vs. Offline:** Real-time (games, VR, GUIs) must hit a fixed frame budget (e.g. 16.67 ms for 60 fps), trading quality for speed. Offline (animated films, architectural stills) takes minutes/hours per frame and prioritizes physical accuracy.",
+          "**Overlap:** AR combines vision (tracking camera feed) + graphics (drawing virtual overlays); NeRFs/photogrammetry reconstruct 3D from photos (vision) then render (graphics)."
+        ]
+      },
+      {
+        "title": "1.3 Graphics System Hardware & Software",
+        "points": [
+          "**Five Major Hardware Elements:** (1) Input Devices (mouse, keyboard, stylus, VR trackers), (2) CPU (application logic, draw calls, 'decides what to draw'), (3) GPU / Video Controller (thousands of parallel cores for math, scan conversion, shading; 'decides how to draw it'), (4) Memory & Framebuffer (system RAM, VRAM, framebuffer), (5) Output Devices (monitors, projectors, printers, headsets).",
+          "**Video/Display Controller:** Reads pixel data line-by-line from the framebuffer to refresh the display.",
+          "**Dedicated vs. Integrated Graphics:** Integrated GPUs share system RAM and power budget with the CPU; dedicated graphics cards have independent GPUs and high-speed VRAM."
+        ]
+      },
+      {
+        "title": "1.4 Raster vs. Vector & Active vs. Passive",
+        "points": [
+          "**Raster Graphics:** Stores a 2D rectangular grid of pixels in a framebuffer. Resolution-dependent (blurs/pixelates when enlarged). Best for photographs, digital paintings, and complex textures. Formats: JPEG, PNG, GIF, TIFF, BMP.",
+          "**Vector Graphics:** Stores mathematical formulas, coordinates, paths, and Bézier curves. Resolution-independent (scales infinitely without quality loss), small file sizes, individually editable shapes. Best for logos, typography, icons, CAD. Formats: SVG (XML), AI, EPS, PDF.",
+          "**Practical Bridge:** Fonts (TrueType, OpenType) store vector outlines that the OS rasterizes at the requested point size; every vector graphic must be rasterized to appear on a pixel screen.",
+          "**Active (Interactive) vs. Passive:** Active = two-way communication (user alters position, view, color in real time — games, CAD, VR). Passive = one-way output (pre-rendered video, slide decks, static photos)."
+        ]
+      },
+      {
+        "title": "1.5 Historical Evolution (6 Eras — Exam Favorites)",
+        "points": [
+          "**Stage 1 (1800s–1940s):** Pre-digital mechanical computation; punch cards/paper, no display.",
+          "**Stage 2 (1950s–1960s, Birth of Interactive Vector Graphics):** Whirlwind (MIT, 1951, first CRT) & SAGE (1955, light pen); DAC-1 (GM/IBM, 1959, first CAD); Ivan Sutherland's **Sketchpad (1963)** — birth of interactive CG using vector CRT beam steering (no pixels, no framebuffer).",
+          "**Stage 3 (1970s, Rasterization & University of Utah):** First raster display (1966) enabled filled shapes but introduced aliasing. Evans & Sutherland at Univ. of Utah (1968): wireframe → Flat → Gouraud → Phong shading, plus Z-buffering.",
+          "**Stage 4 (1980s, Workstations & Standards):** SGI (1982) & **IRIS GL (1984)** (ancestor of OpenGL); Fixed-function pipelines (configurable via `glLight*`, not programmable); **James Kajiya's Rendering Equation (1986)**.",
+          "**Stage 5 (1999–2007, GPUs & Programmable Shaders):** **GeForce 256 (1999)** (first GPU with hardware T&L); **GeForce 3 & DirectX 8 (2001)** (programmable vertex/pixel shaders — most important shift); CUDA (2006, GPGPU); **Unified Shaders (2007)** (single pool of programmable cores); Tensor Cores (2017, AI).",
+          "**Stage 6 (2018–Present):** NVIDIA **RTX Turing (2018)** introduced **RT cores** for real-time ray-triangle intersection & BVH traversal, enabling hybrid rendering (rasterization for primary visibility + ray tracing for reflections/shadows/GI)."
+        ]
+      },
+      {
+        "title": "1.6 Display Technologies (CRT, LCD, OLED, Projectors, Printers)",
+        "points": [
+          "**CRT (Cathode Ray Tube):** Vacuum tube with electron gun, control grid, magnetic/electrostatic deflection coils, and phosphor screen. Pros: fast response, deep blacks, no native resolution (multi-sync). Cons: bulky, power-hungry, flicker.",
+          "**LCD (Liquid Crystal Display):** Backlight + polarizers + liquid crystals + RGB color filters. Variants: **TN** (fast, cheap, poor angles), **IPS** (good color, wide angles, slower), **VA** (high contrast, deeper blacks). Cannot show true black because backlight is always on.",
+          "**LED-Backlit LCD:** Uses LEDs instead of fluorescent tubes (Edge-lit, Full-array, Local dimming zones for better contrast).",
+          "**OLED (Organic LED):** Self-emissive per pixel — no backlight needed. Pros: true blacks, infinite contrast, wide angles, fast response. Cons: burn-in risk, shorter blue lifespan, costly at large sizes. (AMOLED, QD-OLED, WOLED).",
+          "**Projectors:** LCD (bulky, good color), **DLP** (Digital Micromirror Device / DMD, high contrast, sharp), **LCoS** (reflective LCD, high-res), Laser & LED.",
+          "**Softcopy (Monitor) vs. Hardcopy (Printer):** Monitor = transient, refreshed 60+ Hz, **additive RGB**, pixels, emissive. Printer = permanent, static, **subtractive CMYK**, dots (dpi), reflective, adds halftoning & color separation.",
+          "**Emerging:** E-ink (reflective, bistable, ultra-low power), MicroLED (self-emissive, no burn-in), light-field/holographic."
+        ]
+      },
+      {
+        "title": "1.7–1.8 Display Parameters, Framebuffer & Buffering",
+        "points": [
+          "**Resolution Types:** Image resolution (image pixels), Display resolution (addressable pixels), Native resolution (physical panel count), Displayed resolution (current signal). Standard 16:9 sizes: 720p (1280×720), 1080p (1920×1080), 1440p QHD (2560×1440), 4K UHD (3840×2160), 8K UHD (7680×4320).",
+          "**Refresh Rate vs. FPS Mismatch:** Causes **tearing** (mid-scan buffer overwrite), **stutter**, and **latency**. Fixed by **V-Sync** (syncs app to refresh, adds latency), **Adaptive Sync** (FreeSync/G-Sync — display adapts to GPU), and **Triple Buffering**.",
+          "**Color Depth & Gamma:** 1-bit (2), 4-bit (16), 8-bit (256), 16-bit 5-6-5 RGB (65,536), 24-bit True Color (16.7M), 32-bit (True Color + 8-bit alpha), 30-bit Deep Color HDR (~1.07B, 10 bits/channel). Gamma correction maps linear values to nonlinear human brightness perception (**sRGB**).",
+          "**Framebuffer Sub-buffers:** Color buffer (RGBA), Depth/Z-buffer (24/32-bit visibility), Stencil buffer (8-bit per-pixel mask for outlines/shadows/reflections), Accumulation buffer (legacy).",
+          "**Buffering:** Single (tearing/flicker) → **Double** (Front = displayed, Back = drawn; swap during V-Blank) → **Triple** (extra back buffer prevents stalls and lowers input latency)."
+        ]
+      },
+      {
+        "title": "1.9–1.13 Graphics Pipeline, Coordinate Spaces & APIs",
+        "points": [
+          "**Pipeline Order:** Application (CPU, programmable C++) → Vertex Shader (GLSL) → Tessellation/Geometry (optional GLSL) → Primitive Assembly (fixed) → Clipping (fixed) → Perspective Divide (fixed) → Viewport Transform (fixed) → Rasterizer (fixed) → Fragment Shader (GLSL) → Depth/Stencil & Blending (ROP) → Framebuffer.",
+          "**6 Coordinate Spaces:** Local/Model Space → World Space → View/Camera Space → Clip Space → Normalized Device Coordinates (NDC) → Window/Screen Space.",
+          "**Rasterization vs. Ray Tracing:** Rasterization projects triangles to pixels (very fast, real-time games, approximate reflections/shadows). Ray tracing traces rays through pixels (physically accurate, slower, RT cores).",
+          "**Tools vs. Frameworks vs. APIs:** Tools (IDEs, Git, Docker — not in final binary); Frameworks/Libraries (`graphics.h`, React — Inversion of Control, part of codebase); Low-level APIs (**Vulkan** cross-platform, **DirectX 12** Windows/Xbox, **Metal** Apple-only); Higher-level/Web APIs (**OpenGL**, **OpenGL ES**, **WebGL**, **WebGPU**)."
+        ]
       }
     ]
   },
@@ -759,7 +799,9 @@
       "difficulty": "easy",
       "question": "The process of converting an input scene description (geometry, lights, camera) into a 2D image on a display device is called ________.",
       "answer": "rendering",
-      "acceptedAnswers": ["rendering"],
+      "acceptedAnswers": [
+        "rendering"
+      ],
       "explanation": "Rendering is the process of converting a scene description into a 2D image."
     },
     {
@@ -770,7 +812,9 @@
       "difficulty": "easy",
       "question": "A ________ (short for picture element) is the smallest addressable unit of a raster image.",
       "answer": "pixel",
-      "acceptedAnswers": ["pixel"],
+      "acceptedAnswers": [
+        "pixel"
+      ],
       "explanation": "Pixel stands for picture element and holds a position (x, y) and color value."
     },
     {
@@ -781,7 +825,11 @@
       "difficulty": "easy",
       "question": "A ________ is a dedicated region of memory (RAM or VRAM) that stores the color/intensity values of every pixel to be displayed.",
       "answer": "framebuffer",
-      "acceptedAnswers": ["framebuffer", "frame buffer", "refresh buffer"],
+      "acceptedAnswers": [
+        "framebuffer",
+        "frame buffer",
+        "refresh buffer"
+      ],
       "explanation": "The framebuffer (or refresh buffer) stores the bitmap of pixel data driving the display."
     },
     {
@@ -792,7 +840,9 @@
       "difficulty": "medium",
       "question": "Ivan Sutherland's 1963 MIT doctoral project ________ is widely regarded as the birth of interactive computer graphics.",
       "answer": "Sketchpad",
-      "acceptedAnswers": ["sketchpad"],
+      "acceptedAnswers": [
+        "sketchpad"
+      ],
       "explanation": "Sketchpad (1963) pioneered interactive vector graphics and constraints."
     },
     {
@@ -803,7 +853,10 @@
       "difficulty": "medium",
       "question": "In 1984, Silicon Graphics (SGI) released ________, the direct ancestor of OpenGL.",
       "answer": "IRIS GL",
-      "acceptedAnswers": ["iris gl", "irisgl"],
+      "acceptedAnswers": [
+        "iris gl",
+        "irisgl"
+      ],
       "explanation": "SGI's IRIS GL (1984) evolved into the open standard OpenGL."
     },
     {
@@ -814,7 +867,9 @@
       "difficulty": "easy",
       "question": "Hardcopy printers use the subtractive ________ color model, whereas softcopy monitors use the additive RGB model.",
       "answer": "CMYK",
-      "acceptedAnswers": ["cmyk"],
+      "acceptedAnswers": [
+        "cmyk"
+      ],
       "explanation": "Printers mix Cyan, Magenta, Yellow, and Key/Black (CMYK) inks."
     },
     {
@@ -825,7 +880,10 @@
       "difficulty": "medium",
       "question": "In a CRT, the ________ system uses magnetic coils or electrostatic plates to steer the electron beam across the screen.",
       "answer": "deflection",
-      "acceptedAnswers": ["deflection", "deflection system"],
+      "acceptedAnswers": [
+        "deflection",
+        "deflection system"
+      ],
       "explanation": "The deflection system bends the electron beam horizontally and vertically across the phosphor screen."
     },
     {
@@ -836,7 +894,10 @@
       "difficulty": "easy",
       "question": "Refresh rate is measured in ________ (Hz), indicating how many times per second the display redraws the image.",
       "answer": "Hertz",
-      "acceptedAnswers": ["hertz", "hz"],
+      "acceptedAnswers": [
+        "hertz",
+        "hz"
+      ],
       "explanation": "Refresh rate is measured in Hertz (Hz)."
     },
     {
@@ -847,7 +908,9 @@
       "difficulty": "medium",
       "question": "The standard color space used for monitors and the web that incorporates gamma encoding is ________.",
       "answer": "sRGB",
-      "acceptedAnswers": ["srgb"],
+      "acceptedAnswers": [
+        "srgb"
+      ],
       "explanation": "sRGB is the standard gamma-encoded color space for monitors and the web."
     },
     {
@@ -858,7 +921,10 @@
       "difficulty": "medium",
       "question": "Adding an extra back buffer beyond double buffering to prevent pipeline stalls and reduce input latency is called ________ buffering.",
       "answer": "triple",
-      "acceptedAnswers": ["triple", "triple buffering"],
+      "acceptedAnswers": [
+        "triple",
+        "triple buffering"
+      ],
       "explanation": "Triple buffering uses one front buffer and two back buffers."
     },
     {
@@ -869,7 +935,9 @@
       "difficulty": "medium",
       "question": "The stage that discards or trims geometry falling outside the camera's view frustum is called ________.",
       "answer": "clipping",
-      "acceptedAnswers": ["clipping"],
+      "acceptedAnswers": [
+        "clipping"
+      ],
       "explanation": "Clipping removes primitives or portions of primitives outside the view volume."
     },
     {
@@ -880,7 +948,10 @@
       "difficulty": "medium",
       "question": "After clipping, ________ divides clip coordinates by w to produce Normalized Device Coordinates (NDC).",
       "answer": "perspective divide",
-      "acceptedAnswers": ["perspective divide", "perspective division"],
+      "acceptedAnswers": [
+        "perspective divide",
+        "perspective division"
+      ],
       "explanation": "Perspective divide maps clip-space coordinates to NDC."
     },
     {
@@ -891,7 +962,10 @@
       "difficulty": "easy",
       "question": "Programmable ________ shaders determine the final color of each rasterized pixel/fragment by applying textures and per-pixel lighting.",
       "answer": "fragment",
-      "acceptedAnswers": ["fragment", "pixel"],
+      "acceptedAnswers": [
+        "fragment",
+        "pixel"
+      ],
       "explanation": "Fragment (or pixel) shaders compute the color of each fragment."
     },
     {
@@ -902,7 +976,10 @@
       "difficulty": "medium",
       "question": "Connecting processed vertices into triangles, lines, or points is performed by the ________ assembly stage.",
       "answer": "primitive",
-      "acceptedAnswers": ["primitive", "primitive assembly"],
+      "acceptedAnswers": [
+        "primitive",
+        "primitive assembly"
+      ],
       "explanation": "Primitive assembly groups vertices into geometric primitives."
     },
     {
@@ -913,7 +990,10 @@
       "difficulty": "medium",
       "question": "Smooth vector curves defined by start/end anchor points and directional control handles are called ________ curves.",
       "answer": "Bézier",
-      "acceptedAnswers": ["bezier", "bézier"],
+      "acceptedAnswers": [
+        "bezier",
+        "bézier"
+      ],
       "explanation": "Bézier curves are fundamental parametric primitives in vector graphics."
     },
     {
@@ -924,7 +1004,11 @@
       "difficulty": "medium",
       "question": "Using graphics hardware for non-graphics workloads such as scientific simulations and machine learning is called ________.",
       "answer": "GPGPU",
-      "acceptedAnswers": ["gpgpu", "general-purpose gpu computing", "general purpose computing on gpus"],
+      "acceptedAnswers": [
+        "gpgpu",
+        "general-purpose gpu computing",
+        "general purpose computing on gpus"
+      ],
       "explanation": "GPGPU stands for General-Purpose Computing on GPUs."
     },
     {
@@ -935,7 +1019,9 @@
       "difficulty": "easy",
       "question": "________ is the cross-platform, modern low-level 3D API managed by the Khronos Group.",
       "answer": "Vulkan",
-      "acceptedAnswers": ["vulkan"],
+      "acceptedAnswers": [
+        "vulkan"
+      ],
       "explanation": "Vulkan is Khronos Group's modern low-level graphics API."
     },
     {
@@ -947,7 +1033,10 @@
       "difficulty": "medium",
       "question": "In LED-backlit LCDs, ________ dimming allows zones of LEDs behind the panel to dim independently for better contrast.",
       "answer": "local",
-      "acceptedAnswers": ["local", "local dimming"],
+      "acceptedAnswers": [
+        "local",
+        "local dimming"
+      ],
       "explanation": "Local dimming independently dims backlight zones to improve contrast."
     },
     {
@@ -958,7 +1047,12 @@
       "difficulty": "easy",
       "question": "In linear framebuffer addressing, the 1D array index of pixel $(x, y)$ in an image of width $W$ is given by $\\text{index} =$ ________.",
       "answer": "y * W + x",
-      "acceptedAnswers": ["y * w + x", "y*w+x", "y * width + x", "y*width+x"],
+      "acceptedAnswers": [
+        "y * w + x",
+        "y*w+x",
+        "y * width + x",
+        "y*width+x"
+      ],
       "explanation": "Row-major linear addressing uses index = y * width + x."
     },
     {
@@ -969,7 +1063,11 @@
       "difficulty": "easy",
       "question": "A 24-bit color depth (8 bits per R, G, B channel) is commonly called ________ color and supports 16,777,216 colors.",
       "answer": "True",
-      "acceptedAnswers": ["true", "true color", "truecolor"],
+      "acceptedAnswers": [
+        "true",
+        "true color",
+        "truecolor"
+      ],
       "explanation": "24-bit RGB is known as True Color."
     },
     {
@@ -980,7 +1078,12 @@
       "difficulty": "easy",
       "question": "Compute the framebuffer memory required (in MB, decimal $10^6$ bytes) for a $1920 \\times 1080$ display at 32-bit color depth.",
       "answer": "8.29 MB",
-      "acceptedAnswers": ["8.29 mb", "8.3 mb", "8294400 bytes", "8,294,400 bytes"],
+      "acceptedAnswers": [
+        "8.29 mb",
+        "8.3 mb",
+        "8294400 bytes",
+        "8,294,400 bytes"
+      ],
       "steps": [
         "Total pixels = $1920 \\times 1080 = 2{,}073{,}600$ pixels.",
         "Bytes per pixel = $32 \\text{ bits} / 8 = 4 \\text{ bytes}$.",
@@ -997,7 +1100,12 @@
       "difficulty": "easy",
       "question": "Compute the framebuffer memory required (in MB, decimal $10^6$ bytes) for a $2560 \\times 1440$ display at 32-bit color depth.",
       "answer": "14.75 MB",
-      "acceptedAnswers": ["14.75 mb", "14.7456 mb", "14745600 bytes", "14,745,600 bytes"],
+      "acceptedAnswers": [
+        "14.75 mb",
+        "14.7456 mb",
+        "14745600 bytes",
+        "14,745,600 bytes"
+      ],
       "steps": [
         "Total pixels = $2560 \\times 1440 = 3{,}686{,}400$ pixels.",
         "Bytes per pixel = $32 / 8 = 4 \\text{ bytes}$.",
@@ -1013,7 +1121,12 @@
       "difficulty": "easy",
       "question": "How many bytes are required for a $1280 \\times 720$ framebuffer using 24-bit True Color?",
       "answer": "2764800 bytes",
-      "acceptedAnswers": ["2764800 bytes", "2,764,800 bytes", "2764800", "2.76 mb"],
+      "acceptedAnswers": [
+        "2764800 bytes",
+        "2,764,800 bytes",
+        "2764800",
+        "2.76 mb"
+      ],
       "steps": [
         "Total pixels = $1280 \\times 720 = 921{,}600$ pixels.",
         "Bytes per pixel = $24 / 8 = 3 \\text{ bytes}$.",
@@ -1029,7 +1142,12 @@
       "difficulty": "easy",
       "question": "Calculate the framebuffer memory (in bytes) for a $800 \\times 600$ display at 16-bit High Color.",
       "answer": "960000 bytes",
-      "acceptedAnswers": ["960000 bytes", "960,000 bytes", "960000", "960 kb"],
+      "acceptedAnswers": [
+        "960000 bytes",
+        "960,000 bytes",
+        "960000",
+        "960 kb"
+      ],
       "steps": [
         "Total pixels = $800 \\times 600 = 480{,}000$ pixels.",
         "Bytes per pixel = $16 / 8 = 2 \\text{ bytes}$.",
@@ -1045,7 +1163,11 @@
       "difficulty": "medium",
       "question": "How much total VRAM (in MB, decimal) is needed for **double buffering** a $1920 \\times 1080$ display with a 32-bit color buffer and a 24-bit Z-buffer?",
       "answer": "29.03 MB",
-      "acceptedAnswers": ["29.03 mb", "29.0304 mb", "29030400 bytes"],
+      "acceptedAnswers": [
+        "29.03 mb",
+        "29.0304 mb",
+        "29030400 bytes"
+      ],
       "steps": [
         "Pixels = $1920 \\times 1080 = 2{,}073{,}600$.",
         "Bytes per pixel per frame = $4\\text{ (color)} + 3\\text{ (depth)} = 7\\text{ bytes}$.",
@@ -1062,7 +1184,11 @@
       "difficulty": "medium",
       "question": "Compute the memory (in MB, decimal) for **triple buffering** a $1920 \\times 1080$ color buffer at 32-bit color depth (color buffer only).",
       "answer": "24.88 MB",
-      "acceptedAnswers": ["24.88 mb", "24.8832 mb", "24883200 bytes"],
+      "acceptedAnswers": [
+        "24.88 mb",
+        "24.8832 mb",
+        "24883200 bytes"
+      ],
       "steps": [
         "Single frame = $1920 \\times 1080 \\times 4 = 8{,}294{,}400 \\text{ bytes}$.",
         "Triple buffering uses 3 color buffers: $8{,}294{,}400 \\times 3 = 24{,}883{,}200 \\text{ bytes} \\approx 24.88\\text{ MB}$."
@@ -1077,7 +1203,11 @@
       "difficulty": "medium",
       "question": "What is the pixel data bandwidth (in MB/s, decimal) for a $1920 \\times 1080$ display at 32-bit color running at 60 fps?",
       "answer": "497.66 MB/s",
-      "acceptedAnswers": ["497.66 mb/s", "498 mb/s", "497.664 mb/s"],
+      "acceptedAnswers": [
+        "497.66 mb/s",
+        "498 mb/s",
+        "497.664 mb/s"
+      ],
       "steps": [
         "Frame size = $1920 \\times 1080 \\times 4 = 8{,}294{,}400 \\text{ bytes} = 8.2944 \\text{ MB}$.",
         "Bandwidth at 60 fps = $8.2944 \\times 60 = 497.664 \\text{ MB/s} \\approx 497.66\\text{ MB/s}$ (or $\\approx 498\\text{ MB/s}$)."
@@ -1092,7 +1222,11 @@
       "difficulty": "medium",
       "question": "Calculate the framebuffer scan-out bandwidth (in GB/s, decimal) for a 4K UHD ($3840 \\times 2160$) display at 32-bit color and 60 Hz.",
       "answer": "1.99 GB/s",
-      "acceptedAnswers": ["1.99 gb/s", "1.991 gb/s", "1990.66 mb/s"],
+      "acceptedAnswers": [
+        "1.99 gb/s",
+        "1.991 gb/s",
+        "1990.66 mb/s"
+      ],
       "steps": [
         "Frame size = $3840 \\times 2160 \\times 4 = 33{,}177{,}600 \\text{ bytes} \\approx 33.1776 \\text{ MB}$.",
         "At 60 Hz: $33{,}177{,}600 \\times 60 = 1{,}990{,}656{,}000 \\text{ bytes/s} \\approx 1.99\\text{ GB/s}$."
@@ -1107,7 +1241,10 @@
       "difficulty": "medium",
       "question": "A $1280 \\times 720$ display uses 24-bit color and refreshes at 120 Hz. What is the required bandwidth in MB/s (decimal)?",
       "answer": "331.78 MB/s",
-      "acceptedAnswers": ["331.78 mb/s", "331.776 mb/s"],
+      "acceptedAnswers": [
+        "331.78 mb/s",
+        "331.776 mb/s"
+      ],
       "steps": [
         "Frame size = $1280 \\times 720 \\times 3 = 2{,}764{,}800 \\text{ bytes} = 2.7648 \\text{ MB}$.",
         "Bandwidth = $2.7648 \\times 120 = 331.776 \\text{ MB/s} \\approx 331.78\\text{ MB/s}$."
@@ -1122,7 +1259,12 @@
       "difficulty": "easy",
       "question": "How many bytes are needed for a $1024 \\times 768$ monochrome (1-bit per pixel) framebuffer?",
       "answer": "98304 bytes",
-      "acceptedAnswers": ["98304 bytes", "98,304 bytes", "98304", "96 kib"],
+      "acceptedAnswers": [
+        "98304 bytes",
+        "98,304 bytes",
+        "98304",
+        "96 kib"
+      ],
       "steps": [
         "Total pixels = $1024 \\times 768 = 786{,}432$ pixels.",
         "At 1 bit per pixel: $786{,}432 \\text{ bits} / 8 = 98{,}304 \\text{ bytes}$ ($96\\text{ KiB}$)."
@@ -1137,7 +1279,11 @@
       "difficulty": "easy",
       "question": "What is the per-frame time budget (in milliseconds, rounded to 2 decimal places) for a real-time application running at 60 fps?",
       "answer": "16.67 ms",
-      "acceptedAnswers": ["16.67 ms", "16.7 ms", "16.67"],
+      "acceptedAnswers": [
+        "16.67 ms",
+        "16.7 ms",
+        "16.67"
+      ],
       "steps": [
         "Frame time = $1000\\text{ ms} / 60\\text{ fps} = 16.666...\\text{ ms} \\approx 16.67\\text{ ms}$."
       ],
@@ -1151,7 +1297,10 @@
       "difficulty": "easy",
       "question": "What is the per-frame time budget (in ms, 2 decimal places) for a VR headset running at 120 Hz?",
       "answer": "8.33 ms",
-      "acceptedAnswers": ["8.33 ms", "8.33"],
+      "acceptedAnswers": [
+        "8.33 ms",
+        "8.33"
+      ],
       "steps": [
         "Frame time = $1000\\text{ ms} / 120\\text{ fps} = 8.333...\\text{ ms} \\approx 8.33\\text{ ms}$."
       ],
@@ -1165,7 +1314,10 @@
       "difficulty": "easy",
       "question": "What is the per-frame time budget (in ms, 2 decimal places) for a 144 Hz gaming monitor?",
       "answer": "6.94 ms",
-      "acceptedAnswers": ["6.94 ms", "6.94"],
+      "acceptedAnswers": [
+        "6.94 ms",
+        "6.94"
+      ],
       "steps": [
         "Frame time = $1000\\text{ ms} / 144\\text{ fps} = 6.944...\\text{ ms} \\approx 6.94\\text{ ms}$."
       ],
@@ -1179,7 +1331,10 @@
       "difficulty": "easy",
       "question": "If a GPU takes 4.17 ms to render each frame, what is the maximum achievable frame rate (in fps, nearest integer)?",
       "answer": "240 fps",
-      "acceptedAnswers": ["240 fps", "240"],
+      "acceptedAnswers": [
+        "240 fps",
+        "240"
+      ],
       "steps": [
         "$\\text{FPS} = 1000\\text{ ms} / 4.17\\text{ ms} \\approx 239.8 \\approx 240\\text{ fps}$."
       ],
@@ -1193,7 +1348,11 @@
       "difficulty": "medium",
       "question": "Calculate the pixel density (PPI, rounded to nearest integer) of a 24-inch Full HD ($1920 \\times 1080$) monitor.",
       "answer": "92 PPI",
-      "acceptedAnswers": ["92 ppi", "92", "91.79 ppi"],
+      "acceptedAnswers": [
+        "92 ppi",
+        "92",
+        "91.79 ppi"
+      ],
       "steps": [
         "Diagonal pixels = $\\sqrt{1920^2 + 1080^2} = \\sqrt{3{,}686{,}400 + 1{,}166{,}400} = \\sqrt{4{,}852{,}800} \\approx 2202.91$.",
         "$\\text{PPI} = 2202.91 / 24 \\approx 91.79 \\approx 92\\text{ PPI}$."
@@ -1208,7 +1367,11 @@
       "difficulty": "medium",
       "question": "Calculate the pixel density (PPI, rounded to nearest integer) of a 27-inch QHD ($2560 \\times 1440$) monitor.",
       "answer": "109 PPI",
-      "acceptedAnswers": ["109 ppi", "109", "108.79 ppi"],
+      "acceptedAnswers": [
+        "109 ppi",
+        "109",
+        "108.79 ppi"
+      ],
       "steps": [
         "Diagonal pixels = $\\sqrt{2560^2 + 1440^2} = \\sqrt{6{,}553{,}600 + 2{,}073{,}600} = \\sqrt{8{,}627{,}200} \\approx 2937.21$.",
         "$\\text{PPI} = 2937.21 / 27 \\approx 108.79 \\approx 109\\text{ PPI}$."
@@ -1223,7 +1386,11 @@
       "difficulty": "medium",
       "question": "Calculate the pixel density (PPI, rounded to nearest integer) of a 27-inch 4K UHD ($3840 \\times 2160$) monitor.",
       "answer": "163 PPI",
-      "acceptedAnswers": ["163 ppi", "163", "163.18 ppi"],
+      "acceptedAnswers": [
+        "163 ppi",
+        "163",
+        "163.18 ppi"
+      ],
       "steps": [
         "Diagonal pixels = $\\sqrt{3840^2 + 2160^2} = \\sqrt{14{,}745{,}600 + 4{,}665{,}600} = \\sqrt{19{,}411{,}200} \\approx 4405.81$.",
         "$\\text{PPI} = 4405.81 / 27 \\approx 163.18 \\approx 163\\text{ PPI}$."
@@ -1238,7 +1405,11 @@
       "difficulty": "medium",
       "question": "Calculate the pixel density (PPI, rounded to nearest integer) of a 15.6-inch laptop with a $1920 \\times 1080$ display.",
       "answer": "141 PPI",
-      "acceptedAnswers": ["141 ppi", "141", "141.21 ppi"],
+      "acceptedAnswers": [
+        "141 ppi",
+        "141",
+        "141.21 ppi"
+      ],
       "steps": [
         "Diagonal pixels = $\\sqrt{1920^2 + 1080^2} \\approx 2202.91$.",
         "$\\text{PPI} = 2202.91 / 15.6 \\approx 141.21 \\approx 141\\text{ PPI}$."
@@ -1253,7 +1424,12 @@
       "difficulty": "easy",
       "question": "Calculate the aspect ratio of a $1920 \\times 1200$ display as a simplified ratio (e.g., 16:9) and as a decimal.",
       "answer": "16:10 (1.6)",
-      "acceptedAnswers": ["16:10", "1.6", "16:10 (1.6)", "8:5"],
+      "acceptedAnswers": [
+        "16:10",
+        "1.6",
+        "16:10 (1.6)",
+        "8:5"
+      ],
       "steps": [
         "Decimal: $1920 / 1200 = 1.6$.",
         "Simplified ratio: divide both by 120 to get $16:10$ (or $8:5$)."
@@ -1268,7 +1444,11 @@
       "difficulty": "easy",
       "question": "What is the decimal aspect ratio of a $1024 \\times 768$ display (rounded to 3 decimal places)?",
       "answer": "1.333",
-      "acceptedAnswers": ["1.333", "4:3", "1.33"],
+      "acceptedAnswers": [
+        "1.333",
+        "4:3",
+        "1.33"
+      ],
       "steps": [
         "$\\text{Aspect ratio} = 1024 / 768 = 4 / 3 \\approx 1.333$."
       ],
@@ -1282,7 +1462,11 @@
       "difficulty": "medium",
       "question": "A viewport has a width of $1600$ pixels and an aspect ratio of $16:9$. What must its height be (in pixels) to avoid distortion?",
       "answer": "900",
-      "acceptedAnswers": ["900", "900 px", "900 pixels"],
+      "acceptedAnswers": [
+        "900",
+        "900 px",
+        "900 pixels"
+      ],
       "steps": [
         "$\\text{Width} / \\text{Height} = 16 / 9$.",
         "$\\text{Height} = 1600 \\times 9 / 16 = 900\\text{ pixels}$."
@@ -1297,7 +1481,10 @@
       "difficulty": "medium",
       "question": "An ultrawide monitor has a resolution of $3440 \\times 1440$. Compute its decimal aspect ratio (rounded to 3 decimal places).",
       "answer": "2.389",
-      "acceptedAnswers": ["2.389", "2.39"],
+      "acceptedAnswers": [
+        "2.389",
+        "2.39"
+      ],
       "steps": [
         "$\\text{Aspect ratio} = 3440 / 1440 = 43 / 18 \\approx 2.389$."
       ],
@@ -1311,7 +1498,10 @@
       "difficulty": "easy",
       "question": "In a $1920 \\times 1080$ framebuffer, what is the 1D linear pixel index for the pixel at $(x, y) = (100, 50)$?",
       "answer": "96100",
-      "acceptedAnswers": ["96100", "96,100"],
+      "acceptedAnswers": [
+        "96100",
+        "96,100"
+      ],
       "steps": [
         "Using $\\text{index} = y \\times \\text{width} + x$:",
         "$\\text{index} = 50 \\times 1920 + 100 = 96{,}000 + 100 = 96{,}100$."
@@ -1326,7 +1516,11 @@
       "difficulty": "medium",
       "question": "In a $1280 \\times 720$ 32-bit RGBA framebuffer, what is the byte offset of pixel $(x, y) = (200, 10)$?",
       "answer": "52000",
-      "acceptedAnswers": ["52000", "52,000", "52000 bytes"],
+      "acceptedAnswers": [
+        "52000",
+        "52,000",
+        "52000 bytes"
+      ],
       "steps": [
         "Pixel index = $y \\times W + x = 10 \\times 1280 + 200 = 13{,}000$.",
         "Bytes per pixel = $32 / 8 = 4$.",
@@ -1342,7 +1536,11 @@
       "difficulty": "medium",
       "question": "In a $640 \\times 480$ framebuffer, a pixel is located at linear index $19{,}250$. What are its $(x, y)$ coordinates?",
       "answer": "(50, 30)",
-      "acceptedAnswers": ["(50, 30)", "50, 30", "x=50, y=30"],
+      "acceptedAnswers": [
+        "(50, 30)",
+        "50, 30",
+        "x=50, y=30"
+      ],
       "steps": [
         "$y = \\lfloor 19{,}250 / 640 \\rfloor = 30$ (since $30 \\times 640 = 19{,}200$).",
         "$x = 19{,}250 \\bmod 640 = 19{,}250 - 19{,}200 = 50$."
@@ -1357,7 +1555,10 @@
       "difficulty": "easy",
       "question": "How many distinct colors can be represented using 16-bit High Color (5-6-5 RGB)?",
       "answer": "65536",
-      "acceptedAnswers": ["65536", "65,536"],
+      "acceptedAnswers": [
+        "65536",
+        "65,536"
+      ],
       "steps": [
         "Number of colors = $2^{16} = 65{,}536$."
       ],
@@ -1371,7 +1572,9 @@
       "difficulty": "easy",
       "question": "In 16-bit 5-6-5 RGB, how many distinct intensity levels does the Green channel have?",
       "answer": "64",
-      "acceptedAnswers": ["64"],
+      "acceptedAnswers": [
+        "64"
+      ],
       "steps": [
         "In 5-6-5 RGB, Red has 5 bits ($2^5=32$), Green has 6 bits ($2^6=64$), and Blue has 5 bits ($2^5=32$).",
         "Green has $64$ intensity levels."
@@ -1386,7 +1589,12 @@
       "difficulty": "medium",
       "question": "A 30-bit Deep Color (HDR) display allocates 10 bits per R, G, B channel. Approximately how many total colors can it represent?",
       "answer": "1073741824",
-      "acceptedAnswers": ["1073741824", "1,073,741,824", "1.07 billion", "~1.07 billion"],
+      "acceptedAnswers": [
+        "1073741824",
+        "1,073,741,824",
+        "1.07 billion",
+        "~1.07 billion"
+      ],
       "steps": [
         "Total colors = $2^{30} = (2^{10})^3 = 1024^3 = 1{,}073{,}741{,}824 \\approx 1.07\\text{ billion}$."
       ],
@@ -1400,7 +1608,11 @@
       "difficulty": "easy",
       "question": "How many total pixels are in a 4K UHD ($3840 \\times 2160$) image? Express as an exact integer.",
       "answer": "8294400",
-      "acceptedAnswers": ["8294400", "8,294,400", "8.29 mp"],
+      "acceptedAnswers": [
+        "8294400",
+        "8,294,400",
+        "8.29 mp"
+      ],
       "steps": [
         "Total pixels = $3840 \\times 2160 = 8{,}294{,}400$ pixels ($\\approx 8.29\\text{ megapixels}$)."
       ],
@@ -1414,7 +1626,9 @@
       "difficulty": "medium",
       "question": "How many Full HD ($1920 \\times 1080$) screens fit inside one 8K UHD ($7680 \\times 4320$) screen?",
       "answer": "16",
-      "acceptedAnswers": ["16"],
+      "acceptedAnswers": [
+        "16"
+      ],
       "steps": [
         "Width ratio: $7680 / 1920 = 4$.",
         "Height ratio: $4320 / 1080 = 4$.",

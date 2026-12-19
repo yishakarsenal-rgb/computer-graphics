@@ -5,66 +5,86 @@
   "subtitle": "OpenGL architecture, MVP pipeline, GLM transforms, camera models, projections, viewports, scene graphs, and animation",
   "sourceFile": "Chapter_4_2D_and_3D_Transformations_in_OpenGL_Lecture_Notes.pdf",
   "summary": {
-    "overview": "Connects 2D and 3D transformation mathematics to OpenGL and GLM implementation. Covers the OpenGL state machine and GPU buffers (VAO, VBO, EBO), the six coordinate spaces and MVP matrix chain, camera basis construction, orthographic vs. perspective frustums, viewport mapping, hierarchical scene graphs, keyframe/easing animation, and interactive first-person/orbit camera controls.",
-    "sections": [
-      {
-        "title": "OpenGL Architecture & GPU Objects",
-        "points": [
-          "OpenGL is a cross-platform state machine and client–server API (CPU client sends draw calls; GPU server executes GLSL shaders).",
-          "Companion libraries: GLFW (window/input), GLAD/GLEW (function pointer loading), GLM (column-major vector/matrix math using radians), stb_image (textures).",
-          "Core GPU objects: VBO (raw vertex attributes), VAO (attribute layout & buffer bindings), EBO/IBO (index lists to reuse shared vertices), Shader Program (linked vertex + fragment shaders)."
-        ]
-      },
-      {
-        "title": "MVP Pipeline, Camera & Projections",
-        "points": [
-          "Six spaces: Local (Model) → World (via M) → View/Camera (via V) → Clip (via P) → NDC (divide by w, in [-1, 1]) → Screen (via glViewport, depth in [0, 1]).",
-          "MVP order: v_clip = P × V × M × v_local. Sending M, V, P separately avoids recomputation and preserves view-space positions for lighting.",
-          "Camera basis: f = normalize(target − eye), s = normalize(f × up), u = s × f. View matrix moves world so camera sits at origin looking down −z.",
-          "Perspective depth z_ndc is nonlinear: most precision is near the near plane N; keep N > 0 and as large as possible to avoid z-fighting."
-        ]
-      },
-      {
-        "title": "Viewport, Scene Graphs & Animation",
-        "points": [
-          "Viewport mapping: x_s = (x_ndc + 1)/2 × w + x0, y_s = (y_ndc + 1)/2 × h + y0. Mouse y (top-left origin) converts via y_gl = height − y_mouse.",
-          "Hierarchical modeling: M_world(child) = M_world(parent) × M_local(child), traversed depth-first (or glPushMatrix/glPopMatrix in legacy OpenGL).",
-          "Animation uses lerp v(t) = (1−u)v0 + u v1, quaternion slerp for rotations, easing functions (ease-in u², ease-out 1−(1−u)², smoothstep 3u²−2u³), and dt-based motion."
-        ]
-      },
-      {
-        "title": "Interactive Camera Controls",
-        "points": [
-          "First-person camera: front = (cos pitch cos yaw, sin pitch, cos pitch sin yaw); clamp pitch to ±89° to prevent camera flip.",
-          "Orbit camera: eye = target + r (cos φ sin θ, sin φ, cos φ cos θ); scroll wheel adjusts radius r or FOV."
-        ]
-      }
-    ],
+    "overview": "Chapter 4 bridges transformation theory with OpenGL and GLM implementation. It explains OpenGL's state-machine and client–server model, Core Profile GLSL shaders, companion libraries (GLFW, GLAD/GLEW, GLM), GPU buffer objects (VBO, VAO, EBO/IBO), the 6 coordinate spaces and MVP matrix chain (P × V × M), GLM column-major conventions and legacy OpenGL equivalents, manual camera basis construction, orthographic vs. perspective frustums (FOV, aspect ratio, nonlinear depth & z-fighting), viewport mapping and mouse picking, hierarchical scene graphs, keyframe/easing/slerp animation, and first-person/orbit camera controls.",
     "formulas": [
       {
-        "name": "MVP Transformation",
+        "name": "MVP Vertex Pipeline",
         "latex": "\\mathbf{v}_{\\text{clip}} = P \\times V \\times M \\times \\mathbf{v}_{\\text{local}}",
-        "description": "Transforms a column-vector vertex from local space through world and view space into clip space."
+        "description": "Column-vector order: M (Local→World) acts first, then V (World→View), then P (View→Clip)."
       },
       {
-        "name": "Visible Frustum Height",
-        "latex": "H_{\\text{visible}} = 2 d \\tan\\left(\\frac{\\text{fovy}}{2}\\right)",
-        "description": "Vertical span visible at distance d for vertical field of view fovy."
+        "name": "Camera View Basis (LookAt)",
+        "latex": "\\mathbf{f} = \\text{norm}(C - E), \\quad \\mathbf{s} = \\text{norm}(\\mathbf{f} \\times \\mathbf{up}), \\quad \\mathbf{u} = \\mathbf{s} \\times \\mathbf{f}",
+        "description": "Builds orthonormal camera frame looking down −z; up must not be parallel to f."
       },
       {
-        "name": "Viewport Mapping",
-        "latex": "x_s = \\frac{x_{\\text{ndc}} + 1}{2} w + x_0, \\quad y_s = \\frac{y_{\\text{ndc}} + 1}{2} h + y_0",
-        "description": "Maps NDC coordinates in [-1, 1] to screen pixel coordinates."
+        "name": "Orthographic NDC Mapping",
+        "latex": "x_{\\text{ndc}} = \\frac{2x}{r - l} - \\frac{r + l}{r - l}, \\quad z_{\\text{ndc}} = \\frac{-2z}{f - n} - \\frac{f + n}{f - n}",
+        "description": "Maps axis-aligned box (l,r,b,t,n,f) to [−1, 1]³ with w = 1 (no foreshortening)."
       },
       {
-        "name": "Smoothstep Easing",
-        "latex": "e(u) = 3u^2 - 2u^3",
-        "description": "S-shaped easing curve that starts slowly, accelerates, and slows down gently at u = 1."
+        "name": "Perspective Visible Height & Width",
+        "latex": "H = 2 d \\tan\\left(\\frac{\\text{fovy}}{2}\\right), \\quad W = H \\times \\text{aspect}, \\quad f = \\frac{1}{\\tan(\\text{fovy}/2)}",
+        "description": "Frustum span at distance d and focal factor f in glm::perspective."
       },
       {
-        "name": "First-Person Front Vector",
-        "latex": "\\mathbf{front} = (\\cos p \\cos y,\\; \\sin p,\\; \\cos p \\sin y)",
-        "description": "Unit look direction from pitch p and yaw y."
+        "name": "Viewport & Mouse Y Conversion",
+        "latex": "x_s = \\frac{x_{\\text{ndc}} + 1}{2} w + x_0, \\quad y_s = \\frac{y_{\\text{ndc}} + 1}{2} h + y_0, \\quad y_{\\text{gl}} = \\text{height} - y_{\\text{mouse}}",
+        "description": "Maps NDC [−1, 1] to pixel rectangle (x0, y0, w, h) and flips top-left mouse Y to OpenGL bottom-left."
+      },
+      {
+        "name": "Keyframe Lerp & Easing Functions",
+        "latex": "v(t) = (1-u)v_0 + u v_1, \\quad e_{\\text{in}}(u)=u^2, \\quad e_{\\text{out}}(u)=1-(1-u)^2, \\quad e_{\\text{smooth}}(u)=3u^2-2u^3",
+        "description": "Progress u = (t−t0)/(t1−t0). Use glm::slerp for quaternions and dt = glfwGetTime() delta for speed."
+      },
+      {
+        "name": "First-Person & Orbit Camera",
+        "latex": "\\mathbf{front} = (\\cos p \\cos y,\\; \\sin p,\\; \\cos p \\sin y), \\quad \\mathbf{eye}_{\\text{orbit}} = \\mathbf{target} + r(\\cos\\phi\\sin\\theta,\\; \\sin\\phi,\\; \\cos\\phi\\cos\\theta)",
+        "description": "Clamp pitch p to ±89° to prevent camera flip; default yaw = −90°, pitch = 0° gives (0, 0, −1)."
+      }
+    ],
+    "sections": [
+      {
+        "title": "4.1 OpenGL Architecture, Companion Libraries & GPU Objects",
+        "points": [
+          "**State Machine & Client–Server:** OpenGL tracks active shaders, buffers, and tests until changed. C++ app (client) uploads data and issues `glDrawArrays`/`glDrawElements`; GPU + driver (server) execute GLSL shaders.",
+          "**Companion Libraries:** **GLFW** (windows, OpenGL context, input), **GLAD/GLEW** (loads driver function pointers), **GLM** (header-only C++ math, **column-major**, **radians**), **stb_image** (texture loading).",
+          "**Core GPU Objects:** **VBO** (raw vertex attributes in VRAM), **VAO** (records attribute layout & buffer bindings), **EBO/IBO** (index list to reuse shared vertices), **Shader Program** (linked vertex + fragment GLSL), **Framebuffer** (color, depth, stencil attachments)."
+        ]
+      },
+      {
+        "title": "4.2–4.3 MVP Pipeline, GLM vs. Legacy OpenGL",
+        "points": [
+          "**6 Spaces:** Local → World (`M`) → View (`V`, camera at origin looking down `−z`) → Clip (`P`, clipped against `−w ≤ x,y,z ≤ w`) → NDC (divide by `w`, `[-1, 1]`) → Screen (`glViewport`, depth `[0, 1]`).",
+          "**Why Separate M, V, P?** `M` changes per object, `V` per frame, `P` only on resize/FOV change; lighting also needs view-space positions.",
+          "**GLM Call Order:** Each GLM call multiplies on the **right** of the current matrix, so the transform written **last** in code acts on the vertex **first**. Standard recipe: `T * R * S`.",
+          "**Legacy Equivalents:** `glTranslatef` ↔ `glm::translate`, `glRotatef(deg,...)` ↔ `glm::rotate(m, radians(deg), ...)`, `glScalef` ↔ `glm::scale`, `glPushMatrix/glPopMatrix` ↔ copy `glm::mat4`, `GL_MODELVIEW` = `V × M`, `GL_PROJECTION` = `P`."
+        ]
+      },
+      {
+        "title": "4.4–4.6 Camera, Orthographic vs. Perspective & Z-Fighting",
+        "points": [
+          "**View Matrix `V`:** Inverse of the camera's world model matrix. `up` must not be parallel to `target − eye`.",
+          "**Orthographic vs. Perspective:** Orthographic has parallel projectors, constant size with distance, last row `(0,0,0,1)` (CAD, 2D, UI, shadow maps). Perspective has converging projectors, `1/depth` foreshortening, last row `(0,0,−1,0)` (games, VR, 3D).",
+          "**FOV, Aspect & Near/Far:** Decreasing `fovy` zooms in; games use ~60°–90°. Always update `aspect = width/height` on resize. **Near plane `N` must be `> 0`** (never `0`).",
+          "**Z-Fighting:** Perspective `z_ndc` is nonlinear — most depth precision is near `N`. Keep `N` as large as possible and `F` as small as the scene allows."
+        ]
+      },
+      {
+        "title": "4.7–4.8 Viewport, Split-Screen & Scene Graphs",
+        "points": [
+          "**Resize Handling:** OpenGL does NOT auto-resize the viewport; call `glViewport(0, 0, w, h)` in GLFW's framebuffer-size callback (`glutReshapeFunc` in GLUT).",
+          "**Split-Screen:** Call `glViewport` for each half/region; enable `glScissor` + `GL_SCISSOR_TEST` before `glClear` so clearing one half doesn't wipe the other.",
+          "**Hierarchical Scene Graphs:** Tree/DAG traversed **depth-first**: `M_world(child) = M_world(parent) × M_local(child)`. Enables articulated animation (robot arm, solar system, skeletons), transform reuse, subtree culling, and instancing."
+        ]
+      },
+      {
+        "title": "4.9–4.10 Animation & Camera Controls",
+        "points": [
+          "**Interpolation:** Use `glm::mix` (lerp) for scalars/positions; **never** lerp Euler angles (wobble/gimbal lock) — use `glm::slerp` on quaternions; use Catmull-Rom splines or Bézier curves for smooth multi-keyframe paths.",
+          "**Frame-Rate Independence:** Never move a fixed amount per frame; use `position += velocity * dt` with `dt` from `glfwGetTime()` (or `glutGet(GLUT_ELAPSED_TIME)`). Double buffer with `glfwSwapBuffers`.",
+          "**First-Person & Orbit Controls:** Poll key states per frame (for smooth diagonal W+D movement). Invert `dy` in mouse look (`pitch += −dy * sens`), initialize `lastX/lastY` on first event to avoid jump, clamp pitch to `±89°`. Scroll wheel adjusts `fov` (fly) or radius `r` (orbit)."
+        ]
       }
     ]
   },
@@ -757,7 +777,9 @@
       "difficulty": "easy",
       "question": "OpenGL stands for Open ________ Library.",
       "answer": "Graphics",
-      "acceptedAnswers": ["graphics"],
+      "acceptedAnswers": [
+        "graphics"
+      ],
       "explanation": "OpenGL = Open Graphics Library."
     },
     {
@@ -768,7 +790,9 @@
       "difficulty": "easy",
       "question": "Programmable OpenGL shaders are written in ________ (OpenGL Shading Language).",
       "answer": "GLSL",
-      "acceptedAnswers": ["glsl"],
+      "acceptedAnswers": [
+        "glsl"
+      ],
       "explanation": "GLSL is the C-like shading language for OpenGL."
     },
     {
@@ -779,7 +803,9 @@
       "difficulty": "easy",
       "question": "A ________ Array Object (VAO) records vertex attribute layout pointers and buffer bindings.",
       "answer": "Vertex",
-      "acceptedAnswers": ["vertex"],
+      "acceptedAnswers": [
+        "vertex"
+      ],
       "explanation": "VAO = Vertex Array Object."
     },
     {
@@ -790,7 +816,10 @@
       "difficulty": "easy",
       "question": "GLM stores 4×4 matrices in ________-major order, matching OpenGL's memory layout.",
       "answer": "column",
-      "acceptedAnswers": ["column", "column-major"],
+      "acceptedAnswers": [
+        "column",
+        "column-major"
+      ],
       "explanation": "Both OpenGL and GLM use column-major matrix storage."
     },
     {
@@ -801,7 +830,10 @@
       "difficulty": "easy",
       "question": "Unlike legacy glRotatef (which takes degrees), glm::rotate expects angles in ________.",
       "answer": "radians",
-      "acceptedAnswers": ["radians", "radian"],
+      "acceptedAnswers": [
+        "radians",
+        "radian"
+      ],
       "explanation": "GLM trigonometric and rotation functions expect radians."
     },
     {
@@ -812,7 +844,9 @@
       "difficulty": "easy",
       "question": "In MVP transformation, the three 4×4 matrices stand for Model, View, and ________.",
       "answer": "Projection",
-      "acceptedAnswers": ["projection"],
+      "acceptedAnswers": [
+        "projection"
+      ],
       "explanation": "MVP = Model, View, Projection."
     },
     {
@@ -823,7 +857,10 @@
       "difficulty": "easy",
       "question": "The truncated pyramid viewing volume used by perspective projection is called a ________.",
       "answer": "frustum",
-      "acceptedAnswers": ["frustum", "view frustum"],
+      "acceptedAnswers": [
+        "frustum",
+        "view frustum"
+      ],
       "explanation": "A perspective viewing volume is a frustum bounded by near, far, and FOV."
     },
     {
@@ -834,7 +871,10 @@
       "difficulty": "medium",
       "question": "Flickering caused when two distant surfaces have nearly equal nonlinear depth values is called ________.",
       "answer": "z-fighting",
-      "acceptedAnswers": ["z-fighting", "z fighting"],
+      "acceptedAnswers": [
+        "z-fighting",
+        "z fighting"
+      ],
       "explanation": "Z-fighting occurs when depth buffer precision is insufficient for far surfaces."
     },
     {
@@ -845,7 +885,9 @@
       "difficulty": "easy",
       "question": "The OpenGL function ________(x0, y0, w, h) sets the pixel rectangle for the viewport transformation.",
       "answer": "glViewport",
-      "acceptedAnswers": ["glviewport"],
+      "acceptedAnswers": [
+        "glviewport"
+      ],
       "explanation": "glViewport defines the target screen rectangle."
     },
     {
@@ -856,7 +898,12 @@
       "difficulty": "medium",
       "question": "To convert a top-left mouse coordinate $y_{\\text{mouse}}$ to OpenGL's bottom-left window coordinate in a window of height $H$, compute $y_{\\text{gl}} =$ ________.",
       "answer": "H - y_mouse",
-      "acceptedAnswers": ["h - y_mouse", "height - y_mouse", "h-y_mouse", "height-y_mouse"],
+      "acceptedAnswers": [
+        "h - y_mouse",
+        "height - y_mouse",
+        "h-y_mouse",
+        "height-y_mouse"
+      ],
       "explanation": "Flip vertically using height − y_mouse."
     },
     {
@@ -867,7 +914,10 @@
       "difficulty": "easy",
       "question": "A tree or DAG that organizes hierarchical object parts, transforms, lights, and cameras is called a ________ graph.",
       "answer": "scene",
-      "acceptedAnswers": ["scene", "scene graph"],
+      "acceptedAnswers": [
+        "scene",
+        "scene graph"
+      ],
       "explanation": "A scene graph manages parent–child transformation hierarchies."
     },
     {
@@ -878,7 +928,9 @@
       "difficulty": "easy",
       "question": "Linear interpolation between two keyframes is commonly abbreviated as ________.",
       "answer": "lerp",
-      "acceptedAnswers": ["lerp"],
+      "acceptedAnswers": [
+        "lerp"
+      ],
       "explanation": "lerp stands for linear interpolation."
     },
     {
@@ -889,7 +941,9 @@
       "difficulty": "medium",
       "question": "Spherical linear interpolation of unit quaternions at constant angular speed is called ________.",
       "answer": "slerp",
-      "acceptedAnswers": ["slerp"],
+      "acceptedAnswers": [
+        "slerp"
+      ],
       "explanation": "slerp = spherical linear interpolation (glm::slerp)."
     },
     {
@@ -900,7 +954,10 @@
       "difficulty": "medium",
       "question": "In the smoothstep easing function $e(u) = 3u^2 - 2u^3$, the value at $u = 0.5$ is ________.",
       "answer": "0.5",
-      "acceptedAnswers": ["0.5", "1/2"],
+      "acceptedAnswers": [
+        "0.5",
+        "1/2"
+      ],
       "explanation": "3(0.25) − 2(0.125) = 0.75 − 0.25 = 0.5."
     },
     {
@@ -911,7 +968,9 @@
       "difficulty": "medium",
       "question": "In a first-person camera, the ________ angle controls looking left and right, while pitch controls looking up and down.",
       "answer": "yaw",
-      "acceptedAnswers": ["yaw"],
+      "acceptedAnswers": [
+        "yaw"
+      ],
       "explanation": "Yaw rotates horizontally; pitch rotates vertically."
     },
     {
@@ -922,7 +981,10 @@
       "difficulty": "medium",
       "question": "An ________ camera keeps the target fixed and moves the eye on a sphere of radius $r$ around it.",
       "answer": "orbit",
-      "acceptedAnswers": ["orbit", "orbit camera"],
+      "acceptedAnswers": [
+        "orbit",
+        "orbit camera"
+      ],
       "explanation": "Orbit cameras are standard in 3D model viewers."
     },
     {
@@ -933,7 +995,10 @@
       "difficulty": "medium",
       "question": "In legacy OpenGL, ________() saves the current matrix on the stack before applying a child's local transform.",
       "answer": "glPushMatrix",
-      "acceptedAnswers": ["glpushmatrix", "glpushmatrix()"],
+      "acceptedAnswers": [
+        "glpushmatrix",
+        "glpushmatrix()"
+      ],
       "explanation": "glPushMatrix saves the matrix; glPopMatrix restores it."
     },
     {
@@ -944,7 +1009,10 @@
       "difficulty": "medium",
       "question": "When clearing split-screen viewports separately, you should enable ________ testing via glScissor and GL_SCISSOR_TEST.",
       "answer": "scissor",
-      "acceptedAnswers": ["scissor", "scissor test"],
+      "acceptedAnswers": [
+        "scissor",
+        "scissor test"
+      ],
       "explanation": "glClear clears the whole framebuffer unless scissor test restricts it to the viewport."
     },
     {
@@ -955,7 +1023,9 @@
       "difficulty": "easy",
       "question": "Drawing one mesh many times with different scene-graph node transforms is called ________.",
       "answer": "instancing",
-      "acceptedAnswers": ["instancing"],
+      "acceptedAnswers": [
+        "instancing"
+      ],
       "explanation": "Instancing reuses a single mesh across multiple transforms."
     },
     {
@@ -966,7 +1036,10 @@
       "difficulty": "easy",
       "question": "Using double buffering via ________(window) in GLFW swaps the back and front buffers to prevent flicker.",
       "answer": "glfwSwapBuffers",
-      "acceptedAnswers": ["glfwswapbuffers", "glfwswapbuffers()"],
+      "acceptedAnswers": [
+        "glfwswapbuffers",
+        "glfwswapbuffers()"
+      ],
       "explanation": "glfwSwapBuffers swaps the front and back buffers."
     },
     {
@@ -977,7 +1050,10 @@
       "difficulty": "medium",
       "question": "A local vertex is $(1, 0, 0)$. Apply Model matrix $M = \\text{translate}(5, 0, 0)$ and View matrix $V = \\text{translate}(0, 0, -10)$. What is the vertex position in View Space?",
       "answer": "(6, 0, -10)",
-      "acceptedAnswers": ["(6, 0, -10)", "6, 0, -10"],
+      "acceptedAnswers": [
+        "(6, 0, -10)",
+        "6, 0, -10"
+      ],
       "steps": [
         "World space: $(1, 0, 0) + (5, 0, 0) = (6, 0, 0)$.",
         "View space: $(6, 0, 0) + (0, 0, -10) = (6, 0, -10)$."
@@ -992,7 +1068,10 @@
       "difficulty": "hard",
       "question": "Continuing from View Space $(6, 0, -10)$ with perspective projection ($\\text{fovy} = 90^\\circ$, $\\text{aspect} = 1$, $N = 1$, $F = 100$), what is $(x_{\\text{ndc}}, y_{\\text{ndc}})$ after perspective divide?",
       "answer": "(0.6, 0)",
-      "acceptedAnswers": ["(0.6, 0)", "0.6, 0"],
+      "acceptedAnswers": [
+        "(0.6, 0)",
+        "0.6, 0"
+      ],
       "steps": [
         "$f = 1 / \\tan(45^\\circ) = 1$, so $x_{\\text{clip}} = 6$, $y_{\\text{clip}} = 0$, $w_{\\text{clip}} = -z_{\\text{view}} = 10$.",
         "$x_{\\text{ndc}} = 6 / 10 = 0.6$, $y_{\\text{ndc}} = 0 / 10 = 0$."
@@ -1007,7 +1086,10 @@
       "difficulty": "easy",
       "question": "Map the NDC point $(0.6, 0, 0.818)$ to an $800 \\times 800$ viewport starting at $(0, 0)$. What are $(x_s, y_s, z_s)$?",
       "answer": "(640, 400, 0.909)",
-      "acceptedAnswers": ["(640, 400, 0.909)", "640, 400, 0.909"],
+      "acceptedAnswers": [
+        "(640, 400, 0.909)",
+        "640, 400, 0.909"
+      ],
       "steps": [
         "$x_s = \\frac{0.6 + 1}{2} \\times 800 = 0.8 \\times 800 = 640$.",
         "$y_s = \\frac{0 + 1}{2} \\times 800 = 0.5 \\times 800 = 400$.",
@@ -1023,7 +1105,10 @@
       "difficulty": "easy",
       "question": "In a $1280 \\times 720$ viewport with lower-left corner $(0, 0)$, where does the NDC origin $(0, 0)$ map in screen pixels?",
       "answer": "(640, 360)",
-      "acceptedAnswers": ["(640, 360)", "640, 360"],
+      "acceptedAnswers": [
+        "(640, 360)",
+        "640, 360"
+      ],
       "steps": [
         "$x_s = \\frac{0 + 1}{2} \\times 1280 = 640$.",
         "$y_s = \\frac{0 + 1}{2} \\times 720 = 360$."
@@ -1038,7 +1123,10 @@
       "difficulty": "medium",
       "question": "For a split-screen right viewport called with `glViewport(400, 0, 400, 600)`, where does NDC $(-0.5, 0.5)$ map in screen pixels?",
       "answer": "(500, 450)",
-      "acceptedAnswers": ["(500, 450)", "500, 450"],
+      "acceptedAnswers": [
+        "(500, 450)",
+        "500, 450"
+      ],
       "steps": [
         "$x_s = \\frac{-0.5 + 1}{2} \\times 400 + 400 = 0.25(400) + 400 = 100 + 400 = 500$.",
         "$y_s = \\frac{0.5 + 1}{2} \\times 600 + 0 = 0.75(600) = 450$."
@@ -1053,7 +1141,9 @@
       "difficulty": "easy",
       "question": "A window is $800 \\times 600$. A mouse click occurs at top-left coordinates $(x, y) = (250, 120)$. What is the corresponding OpenGL bottom-left $y_{\\text{gl}}$?",
       "answer": "480",
-      "acceptedAnswers": ["480"],
+      "acceptedAnswers": [
+        "480"
+      ],
       "steps": [
         "$y_{\\text{gl}} = \\text{height} - y_{\\text{mouse}} = 600 - 120 = 480$."
       ],
@@ -1067,7 +1157,10 @@
       "difficulty": "medium",
       "question": "Point $(1, 1, 1)$ is scaled by $S(2, 2, 2)$ first and then translated by $T(1, 0, 0)$. What is the resulting point?",
       "answer": "(3, 2, 2)",
-      "acceptedAnswers": ["(3, 2, 2)", "3, 2, 2"],
+      "acceptedAnswers": [
+        "(3, 2, 2)",
+        "3, 2, 2"
+      ],
       "steps": [
         "Scale by 2: $(1, 1, 1) \\to (2, 2, 2)$.",
         "Translate by $(1, 0, 0)$: $(2, 2, 2) \\to (3, 2, 2)$."
@@ -1082,7 +1175,10 @@
       "difficulty": "medium",
       "question": "Reverse the order from the previous problem: translate $(1, 1, 1)$ by $T(1, 0, 0)$ first, then scale by $S(2, 2, 2)$. What is the resulting point?",
       "answer": "(4, 2, 2)",
-      "acceptedAnswers": ["(4, 2, 2)", "4, 2, 2"],
+      "acceptedAnswers": [
+        "(4, 2, 2)",
+        "4, 2, 2"
+      ],
       "steps": [
         "Translate by $(1, 0, 0)$: $(1, 1, 1) \\to (2, 1, 1)$.",
         "Scale by 2: $(2, 1, 1) \\to (4, 2, 2)$."
@@ -1097,7 +1193,11 @@
       "difficulty": "medium",
       "question": "A camera is at $\\text{eye} = (0, 0, 5)$ looking at $\\text{target} = (0, 0, 0)$ with $\\text{up} = (0, 1, 0)$. Compute the orthonormal basis vectors $\\mathbf{f}, \\mathbf{s}, \\mathbf{u}$ and the translation term $\\mathbf{f} \\cdot \\mathbf{e}$ in $V$.",
       "answer": "f = (0, 0, -1), s = (1, 0, 0), u = (0, 1, 0), f·e = -5",
-      "acceptedAnswers": ["-5", "f·e = -5", "(0, 0, -1), (1, 0, 0), (0, 1, 0), -5"],
+      "acceptedAnswers": [
+        "-5",
+        "f·e = -5",
+        "(0, 0, -1), (1, 0, 0), (0, 1, 0), -5"
+      ],
       "steps": [
         "$\\mathbf{f} = \\text{normalize}((0,0,0) - (0,0,5)) = (0, 0, -1)$.",
         "$\\mathbf{s} = \\mathbf{f} \\times \\mathbf{up} = (0, 0, -1) \\times (0, 1, 0) = (1, 0, 0)$.",
@@ -1114,7 +1214,10 @@
       "difficulty": "medium",
       "question": "In an orthographic box with $l = -10, r = 10$, what is $x_{\\text{ndc}}$ for a vertex at $x = 5$ using $x_{\\text{ndc}} = \\frac{2x}{r - l} - \\frac{r + l}{r - l}$?",
       "answer": "0.5",
-      "acceptedAnswers": ["0.5", "1/2"],
+      "acceptedAnswers": [
+        "0.5",
+        "1/2"
+      ],
       "steps": [
         "$r - l = 10 - (-10) = 20$, $r + l = 0$.",
         "$x_{\\text{ndc}} = \\frac{2(5)}{20} - 0 = 0.5$."
@@ -1129,7 +1232,10 @@
       "difficulty": "medium",
       "question": "An orthographic volume has $b = 0, t = 600$. Where does $y = 150$ map in NDC?",
       "answer": "-0.5",
-      "acceptedAnswers": ["-0.5", "-1/2"],
+      "acceptedAnswers": [
+        "-0.5",
+        "-1/2"
+      ],
       "steps": [
         "$t - b = 600$, $t + b = 600$.",
         "$y_{\\text{ndc}} = \\frac{2(150)}{600} - \\frac{600}{600} = 0.5 - 1 = -0.5$."
@@ -1144,7 +1250,10 @@
       "difficulty": "medium",
       "question": "With $\\text{fovy} = 90^\\circ$ ($f = 1$) and $\\text{aspect} = 1$, a point at $x = 2$ is at $z = -4$ and then moves to $z = -8$. Compute $x_{\\text{ndc}}$ at both depths.",
       "answer": "0.5 and 0.25",
-      "acceptedAnswers": ["0.5 and 0.25", "0.5, 0.25"],
+      "acceptedAnswers": [
+        "0.5 and 0.25",
+        "0.5, 0.25"
+      ],
       "steps": [
         "At $z = -4$: $w = -z = 4$, so $x_{\\text{ndc}} = 2 / 4 = 0.5$.",
         "At $z = -8$: $w = -z = 8$, so $x_{\\text{ndc}} = 2 / 8 = 0.25$."
@@ -1159,7 +1268,10 @@
       "difficulty": "medium",
       "question": "A perspective camera has $\\text{fovy} = 60^\\circ$ and $\\text{aspect} = 16:9$. What is the visible height $H$ at distance $d = 10$ units? (Round to 2 decimals)",
       "answer": "11.55",
-      "acceptedAnswers": ["11.55", "11.547"],
+      "acceptedAnswers": [
+        "11.55",
+        "11.547"
+      ],
       "steps": [
         "$H = 2 d \\tan(\\text{fovy}/2) = 2(10)\\tan(30^\\circ) = 20 \\times 0.57735 \\approx 11.55$."
       ],
@@ -1173,7 +1285,10 @@
       "difficulty": "medium",
       "question": "Using the visible height $H = 11.55$ from $\\text{fovy} = 60^\\circ$ at $d = 10$ with $\\text{aspect} = 16/9$, what is the visible width $W$? (Round to 1 decimal)",
       "answer": "20.5",
-      "acceptedAnswers": ["20.5", "20.53"],
+      "acceptedAnswers": [
+        "20.5",
+        "20.53"
+      ],
       "steps": [
         "$W = H \\times \\text{aspect} = 11.547 \\times \\frac{16}{9} \\approx 20.53 \\approx 20.5$."
       ],
@@ -1187,7 +1302,10 @@
       "difficulty": "medium",
       "question": "Compute the focal factor $f = 1 / \\tan(\\text{fovy}/2)$ for $\\text{fovy} = 90^\\circ$.",
       "answer": "1",
-      "acceptedAnswers": ["1", "1.0"],
+      "acceptedAnswers": [
+        "1",
+        "1.0"
+      ],
       "steps": [
         "$\\text{fovy}/2 = 45^\\circ$, $\\tan(45^\\circ) = 1$, so $f = 1/1 = 1$."
       ],
@@ -1201,7 +1319,11 @@
       "difficulty": "hard",
       "question": "Given near plane $N = 1$ and far plane $F = 100$, compute $z_{\\text{ndc}}$ for an object at distance $d = 2$ ($z_{\\text{view}} = -2$) using $z_{\\text{clip}} = \\frac{F+N}{N-F} z + \\frac{2FN}{N-F}$ and $w = -z$. (Round to 3 decimals)",
       "answer": "0.010",
-      "acceptedAnswers": ["0.010", "0.01", "0.0101"],
+      "acceptedAnswers": [
+        "0.010",
+        "0.01",
+        "0.0101"
+      ],
       "steps": [
         "$\\frac{F+N}{N-F} = \\frac{101}{-99}$, $\\frac{2FN}{N-F} = \\frac{200}{-99}$.",
         "$z_{\\text{clip}} = \\frac{101}{-99}(-2) + \\frac{200}{-99} = \\frac{202 - 200}{99} = \\frac{2}{99} \\approx 0.0202$.",
@@ -1217,7 +1339,11 @@
       "difficulty": "medium",
       "question": "A 2D robot upper arm has length $2$ rotated $30^\\circ$ at the shoulder. A forearm of length $1.5$ is attached at the elbow and rotated $45^\\circ$ relative to the upper arm (total $75^\\circ$). Find the $(x, y)$ position of the elbow. (Round to 3 decimals)",
       "answer": "(1.732, 1.000)",
-      "acceptedAnswers": ["(1.732, 1.000)", "(1.732, 1)", "1.732, 1"],
+      "acceptedAnswers": [
+        "(1.732, 1.000)",
+        "(1.732, 1)",
+        "1.732, 1"
+      ],
       "steps": [
         "$\\text{Elbow} = R(30^\\circ)(2, 0) = (2\\cos 30^\\circ,\\; 2\\sin 30^\\circ) = (2 \\times 0.8660,\\; 2 \\times 0.5) = (1.732, 1.000)$."
       ],
@@ -1231,7 +1357,11 @@
       "difficulty": "hard",
       "question": "Continuing the 2D robot arm (elbow at $(1.732, 1.000)$, forearm length $1.5$ at total angle $75^\\circ$), find the $(x, y)$ position of the forearm tip. (Round to 3 decimals)",
       "answer": "(2.120, 2.449)",
-      "acceptedAnswers": ["(2.120, 2.449)", "(2.12, 2.449)", "2.120, 2.449"],
+      "acceptedAnswers": [
+        "(2.120, 2.449)",
+        "(2.12, 2.449)",
+        "2.120, 2.449"
+      ],
       "steps": [
         "Forearm vector $= (1.5\\cos 75^\\circ,\\; 1.5\\sin 75^\\circ) = (1.5 \\times 0.2588,\\; 1.5 \\times 0.9659) \\approx (0.388, 1.449)$.",
         "Tip $= (1.732 + 0.388,\\; 1.000 + 1.449) = (2.120, 2.449)$."
@@ -1246,7 +1376,9 @@
       "difficulty": "easy",
       "question": "Keyframes are $(t_0 = 0\\text{ s}, v_0 = 0)$ and $(t_1 = 2\\text{ s}, v_1 = 10)$. Using linear interpolation $v(t) = (1 - u)v_0 + u v_1$, find $v$ at $t = 0.5\\text{ s}$.",
       "answer": "2.5",
-      "acceptedAnswers": ["2.5"],
+      "acceptedAnswers": [
+        "2.5"
+      ],
       "steps": [
         "$u = \\frac{0.5 - 0}{2 - 0} = 0.25$.",
         "$v(0.5) = (1 - 0.25)(0) + 0.25(10) = 2.5$."
@@ -1261,7 +1393,10 @@
       "difficulty": "easy",
       "question": "Interpolate between keyframe positions $P_0 = (2, 4, 0)$ at $t = 1\\text{ s}$ and $P_1 = (6, 12, 8)$ at $t = 5\\text{ s}$. What is $P(3\\text{ s})$?",
       "answer": "(4, 8, 4)",
-      "acceptedAnswers": ["(4, 8, 4)", "4, 8, 4"],
+      "acceptedAnswers": [
+        "(4, 8, 4)",
+        "4, 8, 4"
+      ],
       "steps": [
         "$u = \\frac{3 - 1}{5 - 1} = \\frac{2}{4} = 0.5$.",
         "$P(3) = 0.5(2, 4, 0) + 0.5(6, 12, 8) = (4, 8, 4)$."
@@ -1276,7 +1411,10 @@
       "difficulty": "easy",
       "question": "Evaluate the quadratic ease-in function $e(u) = u^2$ at $u = 0.25$.",
       "answer": "0.0625",
-      "acceptedAnswers": ["0.0625", "1/16"],
+      "acceptedAnswers": [
+        "0.0625",
+        "1/16"
+      ],
       "steps": [
         "$e(0.25) = (0.25)^2 = 0.0625$."
       ],
@@ -1290,7 +1428,10 @@
       "difficulty": "easy",
       "question": "Evaluate the quadratic ease-out function $e(u) = 1 - (1 - u)^2$ at $u = 0.25$.",
       "answer": "0.4375",
-      "acceptedAnswers": ["0.4375", "7/16"],
+      "acceptedAnswers": [
+        "0.4375",
+        "7/16"
+      ],
       "steps": [
         "$e(0.25) = 1 - (1 - 0.25)^2 = 1 - (0.75)^2 = 1 - 0.5625 = 0.4375$."
       ],
@@ -1304,7 +1445,11 @@
       "difficulty": "medium",
       "question": "Evaluate the smoothstep function $e(u) = 3u^2 - 2u^3$ at $u = 0.25$ (round to 3 decimals).",
       "answer": "0.156",
-      "acceptedAnswers": ["0.156", "0.15625", "5/32"],
+      "acceptedAnswers": [
+        "0.156",
+        "0.15625",
+        "5/32"
+      ],
       "steps": [
         "$3(0.25)^2 - 2(0.25)^3 = 3(0.0625) - 2(0.015625) = 0.1875 - 0.03125 = 0.15625 \\approx 0.156$."
       ],
@@ -1318,7 +1463,11 @@
       "difficulty": "easy",
       "question": "An object moves at velocity $12\\text{ units/s}$. How far does it move in 1 frame at 60 fps ($dt = 1/60\\text{ s}$)?",
       "answer": "0.2",
-      "acceptedAnswers": ["0.2", "0.2 units", "1/5"],
+      "acceptedAnswers": [
+        "0.2",
+        "0.2 units",
+        "1/5"
+      ],
       "steps": [
         "$\\Delta x = \\text{velocity} \\times dt = 12 \\times \\frac{1}{60} = 0.2\\text{ units}$."
       ],
@@ -1332,7 +1481,10 @@
       "difficulty": "medium",
       "question": "For a first-person camera with $\\text{yaw} = -90^\\circ$ and $\\text{pitch} = 30^\\circ$, compute $\\mathbf{front} = (\\cos p \\cos y,\\; \\sin p,\\; \\cos p \\sin y)$. (Round to 3 decimals)",
       "answer": "(0, 0.5, -0.866)",
-      "acceptedAnswers": ["(0, 0.5, -0.866)", "0, 0.5, -0.866"],
+      "acceptedAnswers": [
+        "(0, 0.5, -0.866)",
+        "0, 0.5, -0.866"
+      ],
       "steps": [
         "$\\cos(30^\\circ) \\approx 0.866$, $\\sin(30^\\circ) = 0.5$, $\\cos(-90^\\circ) = 0$, $\\sin(-90^\\circ) = -1$.",
         "$\\mathbf{front} = (0.866 \\cdot 0,\\; 0.5,\\; 0.866 \\cdot (-1)) = (0, 0.5, -0.866)$."
@@ -1347,7 +1499,11 @@
       "difficulty": "easy",
       "question": "A camera has $\\text{yaw} = -90^\\circ$, $\\text{pitch} = 10^\\circ$, and sensitivity $0.1$. The mouse moves by $(dx, dy) = (40, -50)$. What are the new $(\\text{yaw}, \\text{pitch})$?",
       "answer": "(-86°, 15°)",
-      "acceptedAnswers": ["(-86°, 15°)", "(-86, 15)", "-86, 15"],
+      "acceptedAnswers": [
+        "(-86°, 15°)",
+        "(-86, 15)",
+        "-86, 15"
+      ],
       "steps": [
         "$\\text{yaw} = -90 + 40(0.1) = -90 + 4 = -86^\\circ$.",
         "$\\text{pitch} = 10 + (-(-50))(0.1) = 10 + 5 = 15^\\circ$."
@@ -1362,7 +1518,10 @@
       "difficulty": "medium",
       "question": "An orbit camera targets $(0, 0, 0)$ with radius $r = 10$, $\\phi = 0^\\circ$, and $\\theta = 90^\\circ$. Using $\\text{eye} = \\text{target} + r(\\cos\\phi\\sin\\theta,\\; \\sin\\phi,\\; \\cos\\phi\\cos\\theta)$, find the eye position.",
       "answer": "(10, 0, 0)",
-      "acceptedAnswers": ["(10, 0, 0)", "10, 0, 0"],
+      "acceptedAnswers": [
+        "(10, 0, 0)",
+        "10, 0, 0"
+      ],
       "steps": [
         "$\\cos 0^\\circ = 1, \\sin 0^\\circ = 0, \\sin 90^\\circ = 1, \\cos 90^\\circ = 0$.",
         "$\\text{eye} = (0,0,0) + 10(1\\cdot 1,\\; 0,\\; 1\\cdot 0) = (10, 0, 0)$."
@@ -1377,7 +1536,12 @@
       "difficulty": "easy",
       "question": "Convert $60^\\circ$ to radians in terms of $\\pi$ (and approximate to 3 decimals) as required by `glm::rotate`.",
       "answer": "π/3 (1.047)",
-      "acceptedAnswers": ["pi/3", "π/3", "1.047", "π/3 (1.047)"],
+      "acceptedAnswers": [
+        "pi/3",
+        "π/3",
+        "1.047",
+        "π/3 (1.047)"
+      ],
       "steps": [
         "$\\text{radians} = 60^\\circ \\times \\frac{\\pi}{180^\\circ} = \\frac{\\pi}{3} \\approx 1.047\\text{ rad}$."
       ],
@@ -1391,7 +1555,10 @@
       "difficulty": "medium",
       "question": "An object vertex at $(2, 0, 0)$ is scaled by $(0.5, 1, 1)$, rotated $90^\\circ$ about $z$, and translated by $(3, 4, 0)$. What is its final world position?",
       "answer": "(3, 5, 0)",
-      "acceptedAnswers": ["(3, 5, 0)", "3, 5, 0"],
+      "acceptedAnswers": [
+        "(3, 5, 0)",
+        "3, 5, 0"
+      ],
       "steps": [
         "Scale $(2, 0, 0)$ by $(0.5, 1, 1) \\to (1, 0, 0)$.",
         "Rotate $(1, 0, 0)$ by $90^\\circ$ about $z \\to (0, 1, 0)$.",
@@ -1407,7 +1574,11 @@
       "difficulty": "easy",
       "question": "A window is resized to $1600 \\times 900$. What float aspect ratio should be passed to `glm::perspective` (round to 3 decimals)?",
       "answer": "1.778",
-      "acceptedAnswers": ["1.778", "16/9", "1.78"],
+      "acceptedAnswers": [
+        "1.778",
+        "16/9",
+        "1.78"
+      ],
       "steps": [
         "$\\text{aspect} = 1600.0 / 900.0 = 16 / 9 \\approx 1.778$."
       ],

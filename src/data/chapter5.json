@@ -5,70 +5,89 @@
   "subtitle": "Light physics, RGB/HSV/CMYK/CIE color models, gamma & quantization, Phong & Blinn–Phong, shading, light sources, and PBR",
   "sourceFile": "CHAPTER 5 — LIGHTING, SHADING, AND COLOR (1).pdf",
   "summary": {
-    "overview": "Explains how 3D geometry interacts with light to produce realistic or stylized appearance: wave/particle nature of light, digital color spaces (RGB, HSV, CMYK, CIE), gamma correction and quantization, absorption/reflection/refraction, Phong and Blinn–Phong illumination, Flat/Gouraud/Phong shading, normal matrices, directional/point/spot lights, and Physically Based Rendering (PBR).",
-    "sections": [
-      {
-        "title": "Light Physics & Color Models",
-        "points": [
-          "Light has wave (c = fλ, visible 380–750 nm) and particle (E = hf) properties; point-light intensity follows inverse-square falloff I(d) = I0 / d².",
-          "RGB (additive, monitors), HSV (Hue 0°–360°, Saturation, Value; artist color pickers), CMYK (subtractive, printing), CIE XYZ & CIE L*a*b* (device-independent perceptual reference).",
-          "Gamma correction maps linear light to encoded values (C_encoded = C_linear^(1/γ)); lighting math should be done in linear space. Quantization with too few bits causes color banding."
-        ]
-      },
-      {
-        "title": "Light–Material Interaction & Reflection Models",
-        "points": [
-          "Absorption converts light energy to heat; Reflection returns light (diffuse on rough surfaces, specular highlights on smooth surfaces); Refraction bends light via Snell's law: n1 sin θ1 = n2 sin θ2.",
-          "Phong reflection model: I = ka La + kd Ld max(0, N·L) + ks Ls (max(0, R·V))^n, where R = 2(N·L)N − L.",
-          "Blinn–Phong replaces R·V with N·H using the halfway vector H = normalize(L + V)."
-        ]
-      },
-      {
-        "title": "Shading Techniques & Normal Matrix",
-        "points": [
-          "Flat shading: lighting computed once per face (faceted look). Gouraud shading: computed per vertex, colors interpolated (may miss small specular highlights). Phong shading: normals interpolated and normalized per fragment (smooth, accurate highlights).",
-          "Phong reflection is a lighting equation; Phong shading is a per-fragment normal interpolation technique.",
-          "Normals under non-uniform scaling M must be transformed by the normal matrix (M⁻¹)ᵀ."
-        ]
-      },
-      {
-        "title": "Light Sources & PBR",
-        "points": [
-          "Directional light (parallel rays, e.g., sunlight, no distance attenuation); Point light (position, radial, attenuation 1/(kc + kl d + kq d²)); Spotlight (position, direction, inner/outer cutoff cone).",
-          "PBR parameters: Albedo (base color), Metallic (0 non-metal to 1 metal), Roughness (0 smooth mirror to 1 rough matte), Normal mapping (surface bump detail), Ambient occlusion (crevice darkening)."
-        ]
-      }
-    ],
+    "overview": "Chapter 5 covers the physics of light, digital color models, tone/precision management, reflection models, shading pipelines, normal transformation, light types, and Physically Based Rendering (PBR). Key exam topics include wave/photon equations (c = fλ, E = hf), inverse-square intensity falloff, RGB/HSV/CMYK/CIE XYZ & CIE L*a*b*, color depth (2^b), gamma encoding/decoding, quantization and color banding, absorption/reflection/refraction (Snell's law), Phong vs. Blinn–Phong reflection, Flat vs. Gouraud vs. Phong shading, the normal matrix (M⁻¹)ᵀ, directional/point/spot lights, and PBR parameters (Albedo, Metallic, Roughness, Normal Mapping, Ambient Occlusion).",
     "formulas": [
       {
-        "name": "Photon Energy & Wave Speed",
-        "latex": "E = hf, \\quad c = f\\lambda",
-        "description": "Relates photon energy E, Planck's constant h, frequency f, wavelength λ, and speed of light c."
+        "name": "Photon Energy & Wave Equation",
+        "latex": "E = hf \\; (h = 6.626 \\times 10^{-34}\\text{ J}\\cdot\\text{s}), \\quad c = f\\lambda \\; (c \\approx 3 \\times 10^8\\text{ m/s})",
+        "description": "Higher frequency (shorter wavelength, e.g. blue/violet) carries higher photon energy than red."
       },
       {
         "name": "Gamma Encoding & Decoding",
-        "latex": "C_{\\text{encoded}} = C_{\\text{linear}}^{1/\\gamma}, \\quad C_{\\text{linear}} = C_{\\text{encoded}}^{\\gamma}",
-        "description": "Converts between linear light intensity and display-encoded values (typically γ ≈ 2.2)."
+        "latex": "C_{\\text{encoded}} = C_{\\text{linear}}^{1/\\gamma}, \\quad C_{\\text{linear}} = C_{\\text{encoded}}^{\\gamma} \\quad (\\gamma \\approx 2.2)",
+        "description": "Perform lighting math in linear space; apply gamma encoding at final display output."
       },
       {
         "name": "Snell's Law of Refraction",
         "latex": "n_1 \\sin\\theta_1 = n_2 \\sin\\theta_2",
-        "description": "Governs light bending across media with refractive indices n1 and n2."
+        "description": "Light bends toward the normal when entering a denser medium (n2 > n1, e.g. air 1.0 → glass 1.5)."
       },
       {
         "name": "Phong Reflection Model",
         "latex": "I = k_a L_a + k_d L_d \\max(0, \\mathbf{N}\\cdot\\mathbf{L}) + k_s L_s (\\max(0, \\mathbf{R}\\cdot\\mathbf{V}))^n",
-        "description": "Combines ambient, Lambertian diffuse, and specular reflection."
+        "description": "Ambient + Lambertian Diffuse + Specular. R = 2(N·L)N − L; higher shininess n = tighter highlight."
       },
       {
-        "name": "Blinn–Phong Halfway Vector",
+        "name": "Blinn–Phong Specular",
         "latex": "\\mathbf{H} = \\frac{\\mathbf{L} + \\mathbf{V}}{|\\mathbf{L} + \\mathbf{V}|}, \\quad I_s = k_s L_s (\\max(0, \\mathbf{N}\\cdot\\mathbf{H}))^n",
-        "description": "Uses halfway vector H between light L and view V."
+        "description": "Replaces R·V with N·H using the halfway vector H between L and V."
       },
       {
-        "name": "Point-Light Attenuation",
-        "latex": "F(d) = \\frac{1}{k_c + k_l d + k_q d^2}",
-        "description": "Constant, linear, and quadratic falloff with distance d."
+        "name": "Point Light & Spotlight Attenuation",
+        "latex": "F(d) = \\frac{1}{k_c + k_l d + k_q d^2}, \\quad I_{\\text{spot}} \\propto (\\max(0, -\\mathbf{L}\\cdot\\mathbf{D}))^p",
+        "description": "Constant/linear/quadratic distance falloff for point lights; cone exponent p for spotlights."
+      }
+    ],
+    "sections": [
+      {
+        "title": "5.1 Nature of Light: Photons, Wavelength & Intensity",
+        "points": [
+          "**Dual Nature:** Electromagnetic wave (`c = fλ`) and discrete energy packets called **photons** (`E = hf`).",
+          "**Visible Spectrum (~380–750 nm):** Violet (380–450), Blue (450–495), Green (495–570), Yellow (570–590), Orange (590–620), Red (620–750). Blue photons have higher frequency and energy than red photons.",
+          "**Intensity & Inverse-Square Law:** `I(d) = I0 / d²` — doubling distance reduces intensity to **1/4**."
+        ]
+      },
+      {
+        "title": "5.2 Color Models: RGB, HSV, CMYK, CIE",
+        "points": [
+          "**RGB (Additive, Device-Oriented):** Screens/monitors. 8-bit `0–255`, normalized OpenGL `0.0–1.0` (`R/255`). Yellow `(255,255,0)`, Cyan `(0,255,255)`, Magenta `(255,0,255)`.",
+          "**HSV (Artist-Friendly Color Pickers):** Hue `0°–360°` (`0°` Red, `60°` Yellow, `120°` Green, `180°` Cyan, `240°` Blue, `300°` Magenta), Saturation (`0%` = gray, `100%` = vivid), Value (`0%` = black).",
+          "**CMYK (Subtractive, Printing):** Cyan absorbs red, Magenta absorbs green, Yellow absorbs blue, Key (K) = black ink.",
+          "**CIE XYZ & CIE L*a*b* (Device-Independent):** Standardized perceptual reference spaces for cross-device color management. `L*` = lightness, `a*` = green–red, `b*` = blue–yellow."
+        ]
+      },
+      {
+        "title": "5.3 Color Depth, Gamma Correction & Quantization",
+        "points": [
+          "**Color Depth (`N = 2^b`):** 8-bit grayscale = 256 levels; 8-bit RGB (3:3:2) = 256; 16-bit RGB (5:6:5 — extra bit for green sensitivity) = 65,536; 24-bit RGB = 16,777,216; 32-bit RGBA = 24-bit + 8-bit alpha.",
+          "**Gamma Correction:** Compensates for nonlinear display response. Always do lighting/blending in **linear** space, then encode with `C^(1/γ)`.",
+          "**Quantization & Banding:** Rounding continuous `[0, 1]` intensities into discrete levels (e.g. `round(0.5 × 255) = 128`) introduces small error; too few bits cause visible **color banding** in smooth gradients."
+        ]
+      },
+      {
+        "title": "5.4–5.5 Light–Material Interaction & Illumination Components",
+        "points": [
+          "**Three Interactions:** **Absorption** (light energy → heat; red object reflects red and absorbs other wavelengths), **Reflection** (diffuse on rough walls vs. specular on polished metal), **Refraction** (bending across media via Snell's law).",
+          "**Ambient (`Ia = ka La`):** Constant indirect background approximation; depends on **neither** light direction nor viewer direction.",
+          "**Diffuse (`Id = kd Ld max(0, N·L)`):** Matte Lambertian scattering; depends on **light direction `L` and normal `N`**, **NOT viewer `V`**.",
+          "**Specular (`Is`):** Glossy highlights; depends on **light direction, normal, AND viewer direction `V`**."
+        ]
+      },
+      {
+        "title": "5.6–5.8 Phong vs. Blinn–Phong & Shading Techniques",
+        "points": [
+          "**Phong vs. Blinn–Phong:** Phong computes reflection `R = 2(N·L)N − L` and evaluates `(R·V)^n`; Blinn–Phong computes halfway `H = normalize(L + V)` and evaluates `(N·H)^n` (practical real-time alternative).",
+          "**Critical Exam Distinction:** **Phong reflection** is a lighting equation; **Phong shading** is a per-fragment normal-interpolation technique.",
+          "**Flat vs. Gouraud vs. Phong Shading:**\n  • **Flat:** Per-face, no interpolation, faceted look, lowest cost.\n  • **Gouraud:** Per-vertex lighting, interpolates vertex **colors**, moderate cost, **may miss small specular highlights** inside large triangles.\n  • **Phong Shading:** Interpolates **surface normals**, **re-normalizes** per fragment (because lerping unit vectors shortens them!), evaluates lighting per fragment — highest cost, sharpest highlights."
+        ]
+      },
+      {
+        "title": "5.9–5.11 Normals, Light Sources & PBR",
+        "points": [
+          "**Normal Matrix:** Transform surface normals by `(M⁻¹)ᵀ` (upper-left 3×3 inverse-transpose) so non-uniform scaling doesn't tilt normals away from perpendicular.",
+          "**Three Light Types:** **Directional** (parallel rays, sun, no position, no attenuation); **Point** (position, radial, `1/(kc + kl d + kq d²)`); **Spotlight** (position, direction `D`, inner/outer cutoff angles for smooth cone edge, `(max(0, −L·D))^p`). Multiple lights sum: `I_total = I_ambient + Σ I_light,i`.",
+          "**Physically Based Rendering (PBR):** Uses measurable physical properties: **Albedo** (base diffuse color), **Metallic** (`0` = dielectric plastic/wood, `1` = metal gold/steel), **Roughness** (`0` = smooth mirror, `1` = rough concrete), **Normal Mapping** (per-pixel bump detail via texture), and **Ambient Occlusion** (darkens corners/crevices, not full global illumination)."
+        ]
       }
     ]
   },
@@ -761,7 +780,10 @@
       "difficulty": "easy",
       "question": "A discrete packet or quantum of electromagnetic light energy is called a ________.",
       "answer": "photon",
-      "acceptedAnswers": ["photon", "photons"],
+      "acceptedAnswers": [
+        "photon",
+        "photons"
+      ],
       "explanation": "Photons carry energy E = hf."
     },
     {
@@ -772,7 +794,10 @@
       "difficulty": "easy",
       "question": "Wavelength is denoted by the Greek letter ________ ($\\lambda$) and is related to frequency by $c = f\\lambda$.",
       "answer": "lambda",
-      "acceptedAnswers": ["lambda", "λ"],
+      "acceptedAnswers": [
+        "lambda",
+        "λ"
+      ],
       "explanation": "λ (lambda) denotes wavelength."
     },
     {
@@ -783,7 +808,9 @@
       "difficulty": "easy",
       "question": "HSV stands for Hue, ________, and Value.",
       "answer": "Saturation",
-      "acceptedAnswers": ["saturation"],
+      "acceptedAnswers": [
+        "saturation"
+      ],
       "explanation": "HSV = Hue, Saturation, Value."
     },
     {
@@ -794,7 +821,11 @@
       "difficulty": "easy",
       "question": "In CMYK, the letter K stands for ________ (black ink).",
       "answer": "Key",
-      "acceptedAnswers": ["key", "key (black)", "black"],
+      "acceptedAnswers": [
+        "key",
+        "key (black)",
+        "black"
+      ],
       "explanation": "K stands for Key (black) in CMYK printing."
     },
     {
@@ -805,7 +836,9 @@
       "difficulty": "medium",
       "question": "The ________ XYZ color model uses three mathematical tristimulus values X, Y, and Z as a device-independent reference.",
       "answer": "CIE",
-      "acceptedAnswers": ["cie"],
+      "acceptedAnswers": [
+        "cie"
+      ],
       "explanation": "CIE (International Commission on Illumination) defined CIE XYZ."
     },
     {
@@ -816,7 +849,9 @@
       "difficulty": "easy",
       "question": "Converting continuous intensity values into a finite set of discrete digital levels is called ________.",
       "answer": "quantization",
-      "acceptedAnswers": ["quantization"],
+      "acceptedAnswers": [
+        "quantization"
+      ],
       "explanation": "Quantization maps continuous values to discrete levels (e.g., 0–255)."
     },
     {
@@ -827,7 +862,10 @@
       "difficulty": "easy",
       "question": "Visible steps in a smooth color gradient caused by insufficient color depth are called color ________.",
       "answer": "banding",
-      "acceptedAnswers": ["banding", "color banding"],
+      "acceptedAnswers": [
+        "banding",
+        "color banding"
+      ],
       "explanation": "Color banding occurs when quantization steps are large enough to be seen."
     },
     {
@@ -838,7 +876,11 @@
       "difficulty": "easy",
       "question": "The bending of light as it passes between media with different refractive indices is governed by ________ law: $n_1\\sin\\theta_1 = n_2\\sin\\theta_2$.",
       "answer": "Snell's",
-      "acceptedAnswers": ["snell's", "snell", "snells"],
+      "acceptedAnswers": [
+        "snell's",
+        "snell",
+        "snells"
+      ],
       "explanation": "Snell's law relates incidence and refraction angles."
     },
     {
@@ -849,7 +891,10 @@
       "difficulty": "easy",
       "question": "The ________ diffuse model computes diffuse intensity proportional to $\\max(0, \\mathbf{N} \\cdot \\mathbf{L})$.",
       "answer": "Lambertian",
-      "acceptedAnswers": ["lambertian", "lambert"],
+      "acceptedAnswers": [
+        "lambertian",
+        "lambert"
+      ],
       "explanation": "Lambertian reflection models ideal matte diffuse surfaces."
     },
     {
@@ -860,7 +905,10 @@
       "difficulty": "easy",
       "question": "In the Phong specular term $k_s L_s (\\max(0, \\mathbf{R}\\cdot\\mathbf{V}))^n$, the parameter $n$ is called the ________ exponent.",
       "answer": "shininess",
-      "acceptedAnswers": ["shininess", "specular exponent"],
+      "acceptedAnswers": [
+        "shininess",
+        "specular exponent"
+      ],
       "explanation": "n is the shininess exponent controlling highlight tightness."
     },
     {
@@ -871,7 +919,11 @@
       "difficulty": "easy",
       "question": "Blinn–Phong replaces the reflection vector $\\mathbf{R}$ with the ________ vector $\\mathbf{H} = \\text{normalize}(\\mathbf{L} + \\mathbf{V})$.",
       "answer": "halfway",
-      "acceptedAnswers": ["halfway", "half-way", "half"],
+      "acceptedAnswers": [
+        "halfway",
+        "half-way",
+        "half"
+      ],
       "explanation": "H is the halfway vector between L and V."
     },
     {
@@ -882,7 +934,10 @@
       "difficulty": "easy",
       "question": "________ shading computes lighting once per polygon face using a face normal.",
       "answer": "Flat",
-      "acceptedAnswers": ["flat", "flat shading"],
+      "acceptedAnswers": [
+        "flat",
+        "flat shading"
+      ],
       "explanation": "Flat shading gives a faceted look."
     },
     {
@@ -893,7 +948,10 @@
       "difficulty": "easy",
       "question": "________ shading computes lighting at each vertex and interpolates vertex colors across the polygon.",
       "answer": "Gouraud",
-      "acceptedAnswers": ["gouraud", "gouraud shading"],
+      "acceptedAnswers": [
+        "gouraud",
+        "gouraud shading"
+      ],
       "explanation": "Gouraud shading interpolates per-vertex colors."
     },
     {
@@ -904,7 +962,10 @@
       "difficulty": "easy",
       "question": "________ shading interpolates surface normals across the polygon and evaluates lighting per fragment.",
       "answer": "Phong",
-      "acceptedAnswers": ["phong", "phong shading"],
+      "acceptedAnswers": [
+        "phong",
+        "phong shading"
+      ],
       "explanation": "Phong shading computes lighting per fragment using interpolated normals."
     },
     {
@@ -915,7 +976,10 @@
       "difficulty": "medium",
       "question": "The matrix $(M^{-1})^T$ used to transform normal vectors under non-uniform scaling is called the ________ matrix.",
       "answer": "normal",
-      "acceptedAnswers": ["normal", "normal matrix"],
+      "acceptedAnswers": [
+        "normal",
+        "normal matrix"
+      ],
       "explanation": "The normal matrix is the inverse-transpose of the upper-left 3×3 model matrix."
     },
     {
@@ -926,7 +990,10 @@
       "difficulty": "easy",
       "question": "A ________ light models an infinitely distant light source with parallel rays (such as sunlight).",
       "answer": "directional",
-      "acceptedAnswers": ["directional", "directional light"],
+      "acceptedAnswers": [
+        "directional",
+        "directional light"
+      ],
       "explanation": "Directional lights have a constant direction and no position."
     },
     {
@@ -937,7 +1004,9 @@
       "difficulty": "easy",
       "question": "PBR stands for ________ Based Rendering.",
       "answer": "Physically",
-      "acceptedAnswers": ["physically"],
+      "acceptedAnswers": [
+        "physically"
+      ],
       "explanation": "PBR = Physically Based Rendering."
     },
     {
@@ -948,7 +1017,10 @@
       "difficulty": "easy",
       "question": "In PBR, the ________ parameter (0 to 1) describes whether a material behaves like a non-metal (0) or a metal (1).",
       "answer": "metallic",
-      "acceptedAnswers": ["metallic", "metalness"],
+      "acceptedAnswers": [
+        "metallic",
+        "metalness"
+      ],
       "explanation": "Metallic distinguishes dielectrics (0) from conductors/metals (1)."
     },
     {
@@ -959,7 +1031,9 @@
       "difficulty": "easy",
       "question": "In PBR, the ________ parameter (0 to 1) controls how smooth (0) or microscopically irregular (1) a surface is.",
       "answer": "roughness",
-      "acceptedAnswers": ["roughness"],
+      "acceptedAnswers": [
+        "roughness"
+      ],
       "explanation": "Roughness controls the spread of specular highlights."
     },
     {
@@ -970,7 +1044,10 @@
       "difficulty": "medium",
       "question": "________ occlusion darkens corners and contact crevices where surrounding geometry blocks indirect light.",
       "answer": "Ambient",
-      "acceptedAnswers": ["ambient", "ambient occlusion"],
+      "acceptedAnswers": [
+        "ambient",
+        "ambient occlusion"
+      ],
       "explanation": "Ambient occlusion adds contact and crevice shadows."
     },
     {
@@ -981,7 +1058,13 @@
       "difficulty": "easy",
       "question": "A light wave has wavelength $\\lambda = 600\\text{ nm}$ ($6 \\times 10^{-7}\\text{ m}$). Using $c = 3 \\times 10^8\\text{ m/s}$, calculate its frequency $f$ in Hz.",
       "answer": "5e14 Hz",
-      "acceptedAnswers": ["5e14 hz", "5e14", "5 × 10^14 hz", "5*10^14", "500 thz"],
+      "acceptedAnswers": [
+        "5e14 hz",
+        "5e14",
+        "5 × 10^14 hz",
+        "5*10^14",
+        "500 thz"
+      ],
       "steps": [
         "$f = \\frac{c}{\\lambda} = \\frac{3 \\times 10^8}{6 \\times 10^{-7}} = 0.5 \\times 10^{15} = 5 \\times 10^{14}\\text{ Hz}$."
       ],
@@ -995,7 +1078,12 @@
       "difficulty": "medium",
       "question": "Using $E = hf$ with $h = 6.626 \\times 10^{-34}\\text{ J}\\cdot\\text{s}$ and $f = 5 \\times 10^{14}\\text{ Hz}$, compute the photon energy $E$ in Joules.",
       "answer": "3.313e-19 J",
-      "acceptedAnswers": ["3.313e-19 j", "3.313e-19", "3.313 × 10^-19 j", "3.31e-19 j"],
+      "acceptedAnswers": [
+        "3.313e-19 j",
+        "3.313e-19",
+        "3.313 × 10^-19 j",
+        "3.31e-19 j"
+      ],
       "steps": [
         "$E = (6.626 \\times 10^{-34})(5 \\times 10^{14}) = 33.13 \\times 10^{-20} = 3.313 \\times 10^{-19}\\text{ J}$."
       ],
@@ -1009,7 +1097,12 @@
       "difficulty": "easy",
       "question": "A violet light wave has $\\lambda = 400\\text{ nm}$ ($4 \\times 10^{-7}\\text{ m}$). Calculate its frequency $f$ using $c = 3 \\times 10^8\\text{ m/s}$.",
       "answer": "7.5e14 Hz",
-      "acceptedAnswers": ["7.5e14 hz", "7.5e14", "7.5 × 10^14 hz", "750 thz"],
+      "acceptedAnswers": [
+        "7.5e14 hz",
+        "7.5e14",
+        "7.5 × 10^14 hz",
+        "750 thz"
+      ],
       "steps": [
         "$f = \\frac{3 \\times 10^8}{4 \\times 10^{-7}} = 0.75 \\times 10^{15} = 7.5 \\times 10^{14}\\text{ Hz}$."
       ],
@@ -1023,7 +1116,9 @@
       "difficulty": "easy",
       "question": "A point light has intensity $I = 100$ at distance $d = 2\\text{ m}$ under $I(d) = I_0 / d^2$. What is the intensity at $d = 4\\text{ m}$?",
       "answer": "25",
-      "acceptedAnswers": ["25"],
+      "acceptedAnswers": [
+        "25"
+      ],
       "steps": [
         "Doubling distance from $2\\text{ m}$ to $4\\text{ m}$ divides intensity by $2^2 = 4$:",
         "$I(4) = 100 / 4 = 25$."
@@ -1038,7 +1133,11 @@
       "difficulty": "easy",
       "question": "Convert the 8-bit RGB color $(128, 0, 255)$ into normalized OpenGL float values $(R, G, B)$ in $[0.0, 1.0]$ (round $R$ to 3 decimals).",
       "answer": "(0.502, 0, 1)",
-      "acceptedAnswers": ["(0.502, 0, 1)", "(0.502, 0.0, 1.0)", "0.502, 0, 1"],
+      "acceptedAnswers": [
+        "(0.502, 0, 1)",
+        "(0.502, 0.0, 1.0)",
+        "0.502, 0, 1"
+      ],
       "steps": [
         "$R = 128 / 255 \\approx 0.502$.",
         "$G = 0 / 255 = 0.0$.",
@@ -1055,7 +1154,10 @@
       "difficulty": "easy",
       "question": "How many total colors can a 12-bit color depth ($b = 12$) represent?",
       "answer": "4096",
-      "acceptedAnswers": ["4096", "4,096"],
+      "acceptedAnswers": [
+        "4096",
+        "4,096"
+      ],
       "steps": [
         "$N = 2^{12} = 4096$."
       ],
@@ -1069,7 +1171,10 @@
       "difficulty": "medium",
       "question": "Using $C_{\\text{encoded}} = C_{\\text{linear}}^{1/2.2}$, compute the encoded value for $C_{\\text{linear}} = 0.25$ (round to 3 decimals).",
       "answer": "0.533",
-      "acceptedAnswers": ["0.533", "0.5325"],
+      "acceptedAnswers": [
+        "0.533",
+        "0.5325"
+      ],
       "steps": [
         "$C_{\\text{encoded}} = 0.25^{1/2.2} = 0.25^{0.4545...} \\approx 0.533$."
       ],
@@ -1083,7 +1188,10 @@
       "difficulty": "easy",
       "question": "Using $C_{\\text{linear}} = C_{\\text{encoded}}^{\\gamma}$ with $\\gamma = 2.0$, what is the linear intensity for $C_{\\text{encoded}} = 0.5$?",
       "answer": "0.25",
-      "acceptedAnswers": ["0.25", "1/4"],
+      "acceptedAnswers": [
+        "0.25",
+        "1/4"
+      ],
       "steps": [
         "$C_{\\text{linear}} = 0.5^{2.0} = 0.25$."
       ],
@@ -1097,7 +1205,9 @@
       "difficulty": "easy",
       "question": "A continuous grayscale intensity of $0.5$ is quantized into an 8-bit integer ($0\\dots 255$) by rounding $0.5 \\times 255$. What integer value is stored?",
       "answer": "128",
-      "acceptedAnswers": ["128"],
+      "acceptedAnswers": [
+        "128"
+      ],
       "steps": [
         "$0.5 \\times 255 = 127.5 \\xrightarrow{\\text{round}} 128$."
       ],
@@ -1111,7 +1221,9 @@
       "difficulty": "easy",
       "question": "Quantize a normalized channel intensity of $0.2$ into an 8-bit integer ($0\\dots 255$) by rounding $0.2 \\times 255$.",
       "answer": "51",
-      "acceptedAnswers": ["51"],
+      "acceptedAnswers": [
+        "51"
+      ],
       "steps": [
         "$0.2 \\times 255 = 51.0 = 51$."
       ],
@@ -1125,7 +1237,12 @@
       "difficulty": "medium",
       "question": "Light travels from air ($n_1 = 1.0$) into glass ($n_2 = 1.5$) at incidence angle $\\theta_1 = 30^\\circ$. Using Snell's law $n_1\\sin\\theta_1 = n_2\\sin\\theta_2$, find $\\sin\\theta_2$ (to 4 decimals) and $\\theta_2$ (in degrees, 2 decimals).",
       "answer": "19.47°",
-      "acceptedAnswers": ["19.47°", "19.47", "19.5°", "0.3333"],
+      "acceptedAnswers": [
+        "19.47°",
+        "19.47",
+        "19.5°",
+        "0.3333"
+      ],
       "steps": [
         "$1.0 \\sin 30^\\circ = 1.5 \\sin\\theta_2 \\implies 0.5 = 1.5 \\sin\\theta_2$.",
         "$\\sin\\theta_2 = 0.5 / 1.5 = 1/3 \\approx 0.3333$.",
@@ -1141,7 +1258,11 @@
       "difficulty": "medium",
       "question": "Light travels from air ($n_1 = 1.0$) into water ($n_2 = 1.333$) at $\\theta_1 = 45^\\circ$. Find $\\theta_2$ in degrees (round to 2 decimals).",
       "answer": "32.03°",
-      "acceptedAnswers": ["32.03°", "32.03", "32°"],
+      "acceptedAnswers": [
+        "32.03°",
+        "32.03",
+        "32°"
+      ],
       "steps": [
         "$1.0 \\sin 45^\\circ = 1.333 \\sin\\theta_2 \\implies \\sin\\theta_2 = \\frac{0.7071}{1.333} \\approx 0.5305$.",
         "$\\theta_2 = \\arcsin(0.5305) \\approx 32.03^\\circ$."
@@ -1156,7 +1277,9 @@
       "difficulty": "easy",
       "question": "Compute the ambient reflection $I_a = k_a L_a$ if $k_a = 0.2$ and $L_a = 0.8$.",
       "answer": "0.16",
-      "acceptedAnswers": ["0.16"],
+      "acceptedAnswers": [
+        "0.16"
+      ],
       "steps": [
         "$I_a = 0.2 \\times 0.8 = 0.16$."
       ],
@@ -1170,7 +1293,10 @@
       "difficulty": "easy",
       "question": "Using $I_d = k_d L_d \\max(0, \\mathbf{N}\\cdot\\mathbf{L})$, compute $I_d$ when $k_d = 0.8$, $L_d = 1.0$, and the angle between $\\mathbf{N}$ and $\\mathbf{L}$ is $60^\\circ$.",
       "answer": "0.4",
-      "acceptedAnswers": ["0.4", "0.40"],
+      "acceptedAnswers": [
+        "0.4",
+        "0.40"
+      ],
       "steps": [
         "$\\mathbf{N}\\cdot\\mathbf{L} = \\cos 60^\\circ = 0.5$.",
         "$I_d = 0.8 \\times 1.0 \\times 0.5 = 0.4$."
@@ -1185,7 +1311,9 @@
       "difficulty": "easy",
       "question": "Given unit normal $\\mathbf{N} = (0, 1, 0)$, unit light direction $\\mathbf{L} = (0.6, 0.8, 0)$, $k_d = 0.5$, and $L_d = 1.0$, compute the diffuse intensity $I_d$.",
       "answer": "0.4",
-      "acceptedAnswers": ["0.4"],
+      "acceptedAnswers": [
+        "0.4"
+      ],
       "steps": [
         "$\\mathbf{N}\\cdot\\mathbf{L} = 0(0.6) + 1(0.8) + 0(0) = 0.8$.",
         "$I_d = 0.5 \\times 1.0 \\times 0.8 = 0.4$."
@@ -1200,7 +1328,10 @@
       "difficulty": "easy",
       "question": "Given $\\mathbf{N} = (0, 0, 1)$, $\\mathbf{L} = (0, 0.6, -0.8)$, $k_d = 0.9$, and $L_d = 1.0$, what is the diffuse intensity $I_d = k_d L_d \\max(0, \\mathbf{N}\\cdot\\mathbf{L})$?",
       "answer": "0",
-      "acceptedAnswers": ["0", "0.0"],
+      "acceptedAnswers": [
+        "0",
+        "0.0"
+      ],
       "steps": [
         "$\\mathbf{N}\\cdot\\mathbf{L} = 0(0) + 0(0.6) + 1(-0.8) = -0.8$.",
         "$\\max(0, -0.8) = 0 \\implies I_d = 0$."
@@ -1215,7 +1346,10 @@
       "difficulty": "medium",
       "question": "Compute the ideal reflection vector $\\mathbf{R} = 2(\\mathbf{N}\\cdot\\mathbf{L})\\mathbf{N} - \\mathbf{L}$ for $\\mathbf{N} = (0, 0, 1)$ and $\\mathbf{L} = (0, 0.6, 0.8)$.",
       "answer": "(0, -0.6, 0.8)",
-      "acceptedAnswers": ["(0, -0.6, 0.8)", "0, -0.6, 0.8"],
+      "acceptedAnswers": [
+        "(0, -0.6, 0.8)",
+        "0, -0.6, 0.8"
+      ],
       "steps": [
         "$\\mathbf{N}\\cdot\\mathbf{L} = 0.8$.",
         "$2(\\mathbf{N}\\cdot\\mathbf{L})\\mathbf{N} = 2(0.8)(0, 0, 1) = (0, 0, 1.6)$.",
@@ -1231,7 +1365,10 @@
       "difficulty": "medium",
       "question": "Using $\\mathbf{R} = (0, -0.6, 0.8)$, $\\mathbf{V} = (0, 0, 1)$, $k_s = 0.5$, $L_s = 1.0$, and shininess $n = 4$, compute the Phong specular term $I_s = k_s L_s (\\max(0, \\mathbf{R}\\cdot\\mathbf{V}))^n$ (round to 4 decimals).",
       "answer": "0.2048",
-      "acceptedAnswers": ["0.2048", "0.205"],
+      "acceptedAnswers": [
+        "0.2048",
+        "0.205"
+      ],
       "steps": [
         "$\\mathbf{R}\\cdot\\mathbf{V} = 0(0) + (-0.6)(0) + 0.8(1) = 0.8$.",
         "$0.8^4 = 0.4096$.",
@@ -1247,7 +1384,10 @@
       "difficulty": "medium",
       "question": "For $\\mathbf{L} = (0, 0.6, 0.8)$ and $\\mathbf{V} = (0, 0, 1)$, compute the normalized Blinn–Phong halfway vector $\\mathbf{H} = \\frac{\\mathbf{L} + \\mathbf{V}}{|\\mathbf{L} + \\mathbf{V}|}$ (round components to 4 decimals).",
       "answer": "(0, 0.3162, 0.9487)",
-      "acceptedAnswers": ["(0, 0.3162, 0.9487)", "0, 0.3162, 0.9487"],
+      "acceptedAnswers": [
+        "(0, 0.3162, 0.9487)",
+        "0, 0.3162, 0.9487"
+      ],
       "steps": [
         "$\\mathbf{L} + \\mathbf{V} = (0, 0.6, 1.8)$.",
         "$|\\mathbf{L} + \\mathbf{V}| = \\sqrt{0.6^2 + 1.8^2} = \\sqrt{0.36 + 3.24} = \\sqrt{3.6} \\approx 1.8974$.",
@@ -1263,7 +1403,11 @@
       "difficulty": "medium",
       "question": "Continuing with $\\mathbf{N} = (0, 0, 1)$, $\\mathbf{H} = (0, 0.3162, 0.9487)$, $k_s = 0.5$, $L_s = 1.0$, and $n = 16$, compute the Blinn–Phong specular intensity $I_s = k_s L_s (\\mathbf{N}\\cdot\\mathbf{H})^{16}$ (round to 3 decimals).",
       "answer": "0.215",
-      "acceptedAnswers": ["0.215", "0.205", "0.2153"],
+      "acceptedAnswers": [
+        "0.215",
+        "0.205",
+        "0.2153"
+      ],
       "steps": [
         "$\\mathbf{N}\\cdot\\mathbf{H} = 0.9487$.",
         "$0.9487^{16} \\approx 0.4305$.",
@@ -1279,7 +1423,9 @@
       "difficulty": "medium",
       "question": "A surface has $k_a = 0.1, k_d = 0.6, k_s = 0.3$, light intensities $L_a = L_d = L_s = 1.0$, $\\mathbf{N}\\cdot\\mathbf{L} = 0.5$, $\\mathbf{R}\\cdot\\mathbf{V} = 0.5$, and $n = 2$. Compute total Phong intensity $I = I_a + I_d + I_s$.",
       "answer": "0.475",
-      "acceptedAnswers": ["0.475"],
+      "acceptedAnswers": [
+        "0.475"
+      ],
       "steps": [
         "$I_a = 0.1(1.0) = 0.1$.",
         "$I_d = 0.6(1.0)(0.5) = 0.3$.",
@@ -1296,7 +1442,11 @@
       "difficulty": "medium",
       "question": "A point light uses $F(d) = \\frac{1}{k_c + k_l d + k_q d^2}$ with $k_c = 1.0$, $k_l = 0.1$, $k_q = 0.05$. Compute the attenuation factor $F(d)$ at distance $d = 4$ (round to 3 decimals).",
       "answer": "0.455",
-      "acceptedAnswers": ["0.455", "1/2.2", "0.4545"],
+      "acceptedAnswers": [
+        "0.455",
+        "1/2.2",
+        "0.4545"
+      ],
       "steps": [
         "Denominator $= 1.0 + 0.1(4) + 0.05(4^2) = 1.0 + 0.4 + 0.05(16) = 1.0 + 0.4 + 0.8 = 2.2$.",
         "$F(4) = 1 / 2.2 \\approx 0.455$."
@@ -1311,7 +1461,10 @@
       "difficulty": "easy",
       "question": "A point light is at $(4, 6, 3)$ and a surface point is at $(1, 2, 3)$. Find the normalized direction vector $\\mathbf{L}$ from the surface toward the light.",
       "answer": "(0.6, 0.8, 0)",
-      "acceptedAnswers": ["(0.6, 0.8, 0)", "0.6, 0.8, 0"],
+      "acceptedAnswers": [
+        "(0.6, 0.8, 0)",
+        "0.6, 0.8, 0"
+      ],
       "steps": [
         "$\\mathbf{L}_{\\text{unnorm}} = (4-1, 6-2, 3-3) = (3, 4, 0)$.",
         "$|\\mathbf{L}_{\\text{unnorm}}| = \\sqrt{3^2 + 4^2} = 5$.",
@@ -1327,7 +1480,10 @@
       "difficulty": "medium",
       "question": "A spotlight points along $\\mathbf{D} = (0, -1, 0)$ with concentration exponent $p = 4$. At a surface point where the direction toward the light is $\\mathbf{L} = (0, 1, 0)$, compute the spotlight factor $(\\max(0, -\\mathbf{L}\\cdot\\mathbf{D}))^p$.",
       "answer": "1",
-      "acceptedAnswers": ["1", "1.0"],
+      "acceptedAnswers": [
+        "1",
+        "1.0"
+      ],
       "steps": [
         "$-\\mathbf{L}\\cdot\\mathbf{D} = -(0(0) + 1(-1) + 0(0)) = 1$.",
         "$1^4 = 1$ (surface is directly on the spotlight axis)."
@@ -1342,7 +1498,10 @@
       "difficulty": "medium",
       "question": "If the angle between $-\\mathbf{L}$ and spotlight direction $\\mathbf{D}$ is $30^\\circ$ ($\\cos 30^\\circ \\approx 0.866$) and concentration exponent $p = 2$, compute $(\\max(0, -\\mathbf{L}\\cdot\\mathbf{D}))^p$.",
       "answer": "0.75",
-      "acceptedAnswers": ["0.75", "3/4"],
+      "acceptedAnswers": [
+        "0.75",
+        "3/4"
+      ],
       "steps": [
         "$-\\mathbf{L}\\cdot\\mathbf{D} = \\cos 30^\\circ = \\frac{\\sqrt{3}}{2}$.",
         "$(\\frac{\\sqrt{3}}{2})^2 = \\frac{3}{4} = 0.75$."
@@ -1357,7 +1516,11 @@
       "difficulty": "medium",
       "question": "A model is scaled non-uniformly by $M = \\text{diag}(2, 4, 1)$. What is the normal matrix $(M^{-1})^T$?",
       "answer": "diag(0.5, 0.25, 1)",
-      "acceptedAnswers": ["diag(0.5, 0.25, 1)", "[[0.5, 0, 0], [0, 0.25, 0], [0, 0, 1]]", "(0.5, 0.25, 1)"],
+      "acceptedAnswers": [
+        "diag(0.5, 0.25, 1)",
+        "[[0.5, 0, 0], [0, 0.25, 0], [0, 0, 1]]",
+        "(0.5, 0.25, 1)"
+      ],
       "steps": [
         "$M^{-1} = \\text{diag}(1/2, 1/4, 1) = \\text{diag}(0.5, 0.25, 1)$.",
         "Since it is diagonal, $(M^{-1})^T = \\text{diag}(0.5, 0.25, 1)$."
@@ -1372,7 +1535,11 @@
       "difficulty": "easy",
       "question": "Two vertex normals $(1, 0, 0)$ and $(0, 1, 0)$ are averaged at the midpoint of an edge to $(0.5, 0.5, 0)$. What is the length of this unnormalized interpolated normal (round to 3 decimals)?",
       "answer": "0.707",
-      "acceptedAnswers": ["0.707", "1/sqrt(2)", "0.7071"],
+      "acceptedAnswers": [
+        "0.707",
+        "1/sqrt(2)",
+        "0.7071"
+      ],
       "steps": [
         "$|(0.5, 0.5, 0)| = \\sqrt{0.5^2 + 0.5^2 + 0} = \\sqrt{0.5} \\approx 0.707$."
       ],
@@ -1386,7 +1553,9 @@
       "difficulty": "easy",
       "question": "A surface receives $I_a = 0.15$ ambient light, $I_1 = 0.45$ from a directional sun, and $I_2 = 0.25$ from a nearby lamp. Compute $I_{\\text{total}} = I_a + I_1 + I_2$.",
       "answer": "0.85",
-      "acceptedAnswers": ["0.85"],
+      "acceptedAnswers": [
+        "0.85"
+      ],
       "steps": [
         "$I_{\\text{total}} = 0.15 + 0.45 + 0.25 = 0.85$."
       ],
@@ -1400,7 +1569,10 @@
       "difficulty": "medium",
       "question": "A red surface has diffuse reflectance $k_d = (1.0, 0.2, 0.2)$ and is lit by white light $L_d = (1.0, 1.0, 1.0)$ with $\\mathbf{N}\\cdot\\mathbf{L} = 0.5$. Compute the reflected RGB diffuse color.",
       "answer": "(0.5, 0.1, 0.1)",
-      "acceptedAnswers": ["(0.5, 0.1, 0.1)", "0.5, 0.1, 0.1"],
+      "acceptedAnswers": [
+        "(0.5, 0.1, 0.1)",
+        "0.5, 0.1, 0.1"
+      ],
       "steps": [
         "Evaluate per channel: $I_d = (1.0, 0.2, 0.2) \\odot (1.0, 1.0, 1.0) \\times 0.5 = (0.5, 0.1, 0.1)$."
       ],
@@ -1414,7 +1586,10 @@
       "difficulty": "easy",
       "question": "A triangle's three vertices compute Phong lighting intensities $0.2$, $0.6$, and $0.4$. Under Gouraud shading, what intensity is interpolated at the triangle's center ($\\alpha = \\beta = \\gamma = 1/3$)?",
       "answer": "0.4",
-      "acceptedAnswers": ["0.4", "0.40"],
+      "acceptedAnswers": [
+        "0.4",
+        "0.40"
+      ],
       "steps": [
         "$I = \\frac{1}{3}(0.2) + \\frac{1}{3}(0.6) + \\frac{1}{3}(0.4) = \\frac{1.2}{3} = 0.4$."
       ],
