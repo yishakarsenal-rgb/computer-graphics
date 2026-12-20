@@ -39,7 +39,6 @@ export function checkQuestionAnswer(question, userAnswer) {
       return true;
   }
 
-  // Numeric fallback if both parse to clean finite numbers
   const numUser = Number(normUser.replace(/,/g, ""));
   const numAns = Number(normalizeAnswer(question.answer).replace(/,/g, ""));
   if (Number.isFinite(numUser) && Number.isFinite(numAns) && normUser !== "") {
