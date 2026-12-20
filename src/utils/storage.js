@@ -3,7 +3,7 @@ const STORAGE_KEY = "cg_exit_exam_prep_v1";
 const DEFAULT_STATE = {
   theme: "dark",
   answers: {},
-  bookmarks: [], // string[]
+  bookmarks: [],
   examHistory: [], // { id, label, chapterId, score, total, percentage, timeSpentSec, date }[]
 };
 
