@@ -164,7 +164,6 @@ export default function ChapterView({
         </div>
       </div>
 
-      {/* Tab Content */}
       {tab === "notes" ? (
         <div className="space-y-6">
           {/* Overview */}
