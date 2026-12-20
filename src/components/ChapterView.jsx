@@ -340,7 +340,6 @@ export default function ChapterView({
               </div>
             </div>
 
-            {/* Footer Action */}
             <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none">
                 <input
