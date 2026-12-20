@@ -27,9 +27,7 @@ export function loadState() {
 export function saveState(state) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // ignore quota errors
-  }
+  } catch {}
 }
 
 export function resetAllProgress() {
