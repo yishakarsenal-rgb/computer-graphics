@@ -1,10 +1,10 @@
-const STORAGE_KEY = 'cg_exit_exam_prep_v1';
+const STORAGE_KEY = "cg_exit_exam_prep_v1";
 
 const DEFAULT_STATE = {
-  theme: 'dark',
-  answers: {},      // { [questionId]: { correct: boolean, userAnswer: any, timestamp: number } }
-  bookmarks: [],    // string[]
-  examHistory: [],  // { id, label, chapterId, score, total, percentage, timeSpentSec, date }[]
+  theme: "dark",
+  answers: {},
+  bookmarks: [], // string[]
+  examHistory: [], // { id, label, chapterId, score, total, percentage, timeSpentSec, date }[]
 };
 
 export function loadState() {
@@ -57,16 +57,20 @@ export function getChapterStats(chapter, state) {
   const completionPct = total > 0 ? Math.round((answered / total) * 100) : 0;
   const accuracyPct = answered > 0 ? Math.round((correct / answered) * 100) : 0;
 
-  const chapterExams = state.examHistory.filter((e) => e.chapterId === chapter.id);
+  const chapterExams = state.examHistory.filter(
+    (e) => e.chapterId === chapter.id,
+  );
   const bestScore =
-    chapterExams.length > 0 ? Math.max(...chapterExams.map((e) => e.percentage)) : null;
+    chapterExams.length > 0
+      ? Math.max(...chapterExams.map((e) => e.percentage))
+      : null;
 
-  let mastery = 'Not Started';
+  let mastery = "Not Started";
   if (answered > 0) {
-    if (completionPct >= 80 && accuracyPct >= 85) mastery = 'Mastered';
-    else if (accuracyPct >= 70) mastery = 'Proficient';
-    else if (accuracyPct >= 50) mastery = 'Developing';
-    else mastery = 'Needs Review';
+    if (completionPct >= 80 && accuracyPct >= 85) mastery = "Mastered";
+    else if (accuracyPct >= 70) mastery = "Proficient";
+    else if (accuracyPct >= 50) mastery = "Developing";
+    else mastery = "Needs Review";
   }
 
   return {
@@ -94,7 +98,13 @@ export function getGlobalStats(chapters, state) {
       totalAnswered++;
       if (rec.correct) totalCorrect++;
       const key = `Ch.${q.chapter}: ${q.topic}`;
-      if (!topicMap[key]) topicMap[key] = { topic: q.topic, chapter: q.chapter, total: 0, correct: 0 };
+      if (!topicMap[key])
+        topicMap[key] = {
+          topic: q.topic,
+          chapter: q.chapter,
+          total: 0,
+          correct: 0,
+        };
       topicMap[key].total++;
       if (rec.correct) topicMap[key].correct++;
     }
