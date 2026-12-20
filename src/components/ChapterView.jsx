@@ -247,7 +247,6 @@ export default function ChapterView({
         </div>
       ) : (
         <div className="space-y-6">
-          {/* Type Filter */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-6 space-y-5">
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-3">
