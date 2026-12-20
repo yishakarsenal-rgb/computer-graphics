@@ -4,7 +4,7 @@ const DEFAULT_STATE = {
   theme: "dark",
   answers: {},
   bookmarks: [],
-  examHistory: [], // { id, label, chapterId, score, total, percentage, timeSpentSec, date }[]
+  examHistory: [],
 };
 
 export function loadState() {
