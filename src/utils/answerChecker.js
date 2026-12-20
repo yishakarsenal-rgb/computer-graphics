@@ -35,7 +35,6 @@ export function checkQuestionAnswer(question, userAnswer) {
   for (const cand of candidates) {
     const normCand = normalizeAnswer(cand);
     if (normUser === normCand) return true;
-    // Also check without spaces for tuples/expressions like "(0.6, 0.8, 0)" vs "(0.6,0.8,0)"
     if (normUser.replace(/\s+/g, "") === normCand.replace(/\s+/g, ""))
       return true;
   }
