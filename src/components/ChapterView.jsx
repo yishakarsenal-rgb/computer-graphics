@@ -279,7 +279,6 @@ export default function ChapterView({
               </div>
             </div>
 
-            {/* Mode Selection */}
             <div>
               <h2 className="text-sm font-bold text-slate-900 dark:text-white mb-3">
                 2. Select Study Mode
