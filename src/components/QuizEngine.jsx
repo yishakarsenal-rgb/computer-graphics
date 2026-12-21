@@ -483,7 +483,6 @@ export default function QuizEngine({
           </div>
         )}
 
-        {/* Practice Feedback & Worked Solution */}
         {isChecked && (
           <div
             className={`rounded-xl border p-4 space-y-3 ${
