@@ -389,7 +389,6 @@ export default function QuizEngine({
           <MathText text={q.question} />
         </div>
 
-        {/* Answer Input Area */}
         {q.type === "tf" && (
           <div className="grid grid-cols-2 gap-3">
             {[true, false].map((val) => {
