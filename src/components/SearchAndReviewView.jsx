@@ -1,26 +1,30 @@
-import React, { useState, useMemo } from 'react';
-import { Search, Bookmark, XCircle, Play, ArrowLeft } from 'lucide-react';
-import MathText from './MathText';
+import React, { useState, useMemo } from "react";
+import { Search, Bookmark, XCircle, Play, ArrowLeft } from "lucide-react";
+import MathText from "./MathText";
 
 export default function SearchAndReviewView({
   chapters,
-  initialTab = 'search',
+  initialTab = "search",
   state,
   onToggleBookmark,
   onStartQuiz,
   onNavigate,
 }) {
   const [tab, setTab] = useState(initialTab);
-  const [query, setQuery] = useState('');
-  const [filterChapter, setFilterChapter] = useState('all');
+  const [query, setQuery] = useState("");
+  const [filterChapter, setFilterChapter] = useState("all");
 
-  const allQuestions = useMemo(() => chapters.flatMap((c) => c.questions), [chapters]);
+  const allQuestions = useMemo(
+    () => chapters.flatMap((c) => c.questions),
+    [chapters],
+  );
 
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
     return allQuestions
       .filter((item) => {
-        if (filterChapter !== 'all' && String(item.chapter) !== filterChapter) return false;
+        if (filterChapter !== "all" && String(item.chapter) !== filterChapter)
+          return false;
         if (!q) return true;
         return (
           item.question.toLowerCase().includes(q) ||
@@ -33,7 +37,7 @@ export default function SearchAndReviewView({
 
   const bookmarkedList = useMemo(
     () => allQuestions.filter((q) => state.bookmarks.includes(q.id)),
-    [allQuestions, state.bookmarks]
+    [allQuestions, state.bookmarks],
   );
 
   const missedList = useMemo(
@@ -42,7 +46,7 @@ export default function SearchAndReviewView({
         const rec = state.answers[q.id];
         return rec && !rec.correct;
       }),
-    [allQuestions, state.answers]
+    [allQuestions, state.answers],
   );
 
   const launchReview = (list, label) => {
@@ -50,8 +54,8 @@ export default function SearchAndReviewView({
     onStartQuiz({
       title: label,
       subtitle: `${list.length} questions`,
-      chapterId: 'review',
-      mode: 'practice',
+      chapterId: "review",
+      mode: "practice",
       questions: list,
     });
   };
@@ -61,7 +65,7 @@ export default function SearchAndReviewView({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <button
-            onClick={() => onNavigate({ type: 'dashboard' })}
+            onClick={() => onNavigate({ type: "dashboard" })}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-500 mb-2"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -71,27 +75,28 @@ export default function SearchAndReviewView({
             Search &amp; Review Queue
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Search across all 500 questions or drill your bookmarked and missed items.
+            Search across all 500 questions or drill your bookmarked and missed
+            items.
           </p>
         </div>
 
         <div className="inline-flex rounded-xl p-1 bg-slate-200/70 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
           <button
-            onClick={() => setTab('search')}
+            onClick={() => setTab("search")}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
-              tab === 'search'
-                ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                : 'text-slate-600 dark:text-slate-300'
+              tab === "search"
+                ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
+                : "text-slate-600 dark:text-slate-300"
             }`}
           >
             Search (500)
           </button>
           <button
-            onClick={() => setTab('bookmarks')}
+            onClick={() => setTab("bookmarks")}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${
-              tab === 'bookmarks'
-                ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
-                : 'text-slate-600 dark:text-slate-300'
+              tab === "bookmarks"
+                ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs"
+                : "text-slate-600 dark:text-slate-300"
             }`}
           >
             Bookmarks &amp; Missed
@@ -99,7 +104,7 @@ export default function SearchAndReviewView({
         </div>
       </div>
 
-      {tab === 'search' ? (
+      {tab === "search" ? (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row gap-3">
             <div className="relative flex-1">
@@ -151,18 +156,25 @@ export default function SearchAndReviewView({
                     <button
                       onClick={() => onToggleBookmark(item.id)}
                       className={`p-1.5 rounded-lg ${
-                        isBookmarked ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
+                        isBookmarked
+                          ? "text-amber-500"
+                          : "text-slate-400 hover:text-amber-500"
                       }`}
                     >
-                      <Bookmark className="w-4 h-4" fill={isBookmarked ? 'currentColor' : 'none'} />
+                      <Bookmark
+                        className="w-4 h-4"
+                        fill={isBookmarked ? "currentColor" : "none"}
+                      />
                     </button>
                   </div>
                   <div className="text-sm font-medium text-slate-900 dark:text-white">
                     <MathText text={item.question} />
                   </div>
                   <div className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
-                    Answer:{' '}
-                    {item.type === 'mcq' ? item.options[item.answer] : String(item.answer)}
+                    Answer:{" "}
+                    {item.type === "mcq"
+                      ? item.options[item.answer]
+                      : String(item.answer)}
                   </div>
                 </div>
               );
@@ -171,7 +183,6 @@ export default function SearchAndReviewView({
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Bookmarked */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
@@ -179,7 +190,9 @@ export default function SearchAndReviewView({
                 Bookmarked ({bookmarkedList.length})
               </div>
               <button
-                onClick={() => launchReview(bookmarkedList, 'Bookmarked Questions Review')}
+                onClick={() =>
+                  launchReview(bookmarkedList, "Bookmarked Questions Review")
+                }
                 disabled={bookmarkedList.length === 0}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-xs font-semibold"
               >
@@ -189,7 +202,8 @@ export default function SearchAndReviewView({
             </div>
             {bookmarkedList.length === 0 ? (
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                No bookmarked questions yet. Click the bookmark icon on any question during a quiz.
+                No bookmarked questions yet. Click the bookmark icon on any
+                question during a quiz.
               </p>
             ) : (
               <div className="space-y-2.5 max-h-96 overflow-y-auto pr-1">
@@ -226,7 +240,9 @@ export default function SearchAndReviewView({
                 Previously Missed ({missedList.length})
               </div>
               <button
-                onClick={() => launchReview(missedList, 'Missed Questions Review')}
+                onClick={() =>
+                  launchReview(missedList, "Missed Questions Review")
+                }
                 disabled={missedList.length === 0}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white text-xs font-semibold"
               >
