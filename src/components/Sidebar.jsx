@@ -195,7 +195,6 @@ export default function Sidebar({
           </div>
         </nav>
 
-        {/* Footer Controls */}
         <div className="p-3 border-t border-slate-200 dark:border-slate-800 flex items-center gap-2">
           <button
             onClick={onToggleTheme}
