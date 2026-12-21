@@ -232,7 +232,6 @@ export default function SearchAndReviewView({
             )}
           </div>
 
-          {/* Missed */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
