@@ -553,7 +553,6 @@ export default function QuizEngine({
         )}
       </div>
 
-      {/* Navigation Footer */}
       <div className="flex items-center justify-between gap-4">
         <button
           onClick={() => setCurrentIdx((i) => Math.max(0, i - 1))}
