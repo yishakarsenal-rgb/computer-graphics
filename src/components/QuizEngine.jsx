@@ -385,7 +385,6 @@ export default function QuizEngine({
           </button>
         </div>
 
-        {/* Question Prompt */}
         <div className="text-base sm:text-lg font-medium text-slate-900 dark:text-white leading-relaxed">
           <MathText text={q.question} />
         </div>
