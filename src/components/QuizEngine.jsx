@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,9 +10,9 @@ import {
   ChevronUp,
   Flag,
   RotateCcw,
-} from 'lucide-react';
-import MathText from './MathText';
-import { checkQuestionAnswer } from '../utils/answerChecker';
+} from "lucide-react";
+import MathText from "./MathText";
+import { checkQuestionAnswer } from "../utils/answerChecker";
 
 export default function QuizEngine({
   session,
@@ -23,7 +23,7 @@ export default function QuizEngine({
   onExit,
 }) {
   const { title, subtitle, chapterId, mode, questions, timeLimitSec } = session;
-  const isExam = mode === 'exam';
+  const isExam = mode === "exam";
 
   const [currentIdx, setCurrentIdx] = useState(0);
   const [responses, setResponses] = useState({}); // { [qId]: userAnswer }
@@ -35,7 +35,6 @@ export default function QuizEngine({
 
   const q = questions[currentIdx];
 
-  // Timer for Exam Mode
   useEffect(() => {
     if (!isExam || examSubmitted) return;
     const timer = setInterval(() => {
@@ -60,7 +59,7 @@ export default function QuizEngine({
       const userAns = responses[item.id];
       const ok = checkQuestionAnswer(item, userAns);
       if (ok) score++;
-      if (userAns !== undefined && userAns !== '') {
+      if (userAns !== undefined && userAns !== "") {
         onRecordAnswer(item.id, ok, userAns);
       }
     });
@@ -76,9 +75,17 @@ export default function QuizEngine({
       date: new Date().toISOString(),
     });
     setExamSubmitted(true);
-  }, [examSubmitted, questions, responses, onRecordAnswer, onRecordExam, title, chapterId, elapsedSec]);
+  }, [
+    examSubmitted,
+    questions,
+    responses,
+    onRecordAnswer,
+    onRecordExam,
+    title,
+    chapterId,
+    elapsedSec,
+  ]);
 
-  // Auto-submit if timer hits 0
   useEffect(() => {
     if (isExam && timeLimitSec && secondsLeft === 0 && !examSubmitted) {
       submitExam();
@@ -90,8 +97,7 @@ export default function QuizEngine({
     if (!isExam && checked[q.id]) return;
     setResponses((prev) => ({ ...prev, [q.id]: val }));
 
-    // In practice mode, T/F and MCQ can check immediately on click
-    if (!isExam && (q.type === 'tf' || q.type === 'mcq')) {
+    if (!isExam && (q.type === "tf" || q.type === "mcq")) {
       const ok = checkQuestionAnswer(q, val);
       setChecked((prev) => ({ ...prev, [q.id]: true }));
       onRecordAnswer(q.id, ok, val);
@@ -101,47 +107,48 @@ export default function QuizEngine({
   const handleCheckText = () => {
     if (!q) return;
     const val = responses[q.id];
-    if (val === undefined || String(val).trim() === '') return;
+    if (val === undefined || String(val).trim() === "") return;
     const ok = checkQuestionAnswer(q, val);
     setChecked((prev) => ({ ...prev, [q.id]: true }));
     onRecordAnswer(q.id, ok, val);
   };
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKey = (e) => {
       if (examSubmitted) return;
       const tag = document.activeElement?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') {
-        if (e.key === 'Enter' && !isExam && !checked[q?.id]) {
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        if (e.key === "Enter" && !isExam && !checked[q?.id]) {
           e.preventDefault();
           handleCheckText();
         }
         return;
       }
-      if (e.key === 'ArrowRight') {
+      if (e.key === "ArrowRight") {
         setCurrentIdx((i) => Math.min(questions.length - 1, i + 1));
-      } else if (e.key === 'ArrowLeft') {
+      } else if (e.key === "ArrowLeft") {
         setCurrentIdx((i) => Math.max(0, i - 1));
-      } else if (q?.type === 'mcq' && ['1', '2', '3', '4'].includes(e.key)) {
+      } else if (q?.type === "mcq" && ["1", "2", "3", "4"].includes(e.key)) {
         handleSelectOption(Number(e.key) - 1);
-      } else if (q?.type === 'tf' && (e.key.toLowerCase() === 't' || e.key.toLowerCase() === 'f')) {
-        handleSelectOption(e.key.toLowerCase() === 't');
+      } else if (
+        q?.type === "tf" &&
+        (e.key.toLowerCase() === "t" || e.key.toLowerCase() === "f")
+      ) {
+        handleSelectOption(e.key.toLowerCase() === "t");
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   });
 
   const formatTime = (sec) => {
     const m = Math.floor(sec / 60);
     const s = sec % 60;
-    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   };
 
   if (!q) return null;
 
-  // Exam Results & Review Sheet
   if (isExam && examSubmitted) {
     let score = 0;
     questions.forEach((item) => {
@@ -185,7 +192,6 @@ export default function QuizEngine({
           </div>
         </div>
 
-        {/* Review Sheet */}
         <div className="space-y-4">
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             Detailed Review Sheet
@@ -199,8 +205,8 @@ export default function QuizEngine({
                 key={item.id}
                 className={`rounded-2xl border p-5 space-y-3 ${
                   ok
-                    ? 'border-emerald-500/30 bg-emerald-500/5'
-                    : 'border-rose-500/30 bg-rose-500/5'
+                    ? "border-emerald-500/30 bg-emerald-500/5"
+                    : "border-rose-500/30 bg-rose-500/5"
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -217,10 +223,15 @@ export default function QuizEngine({
                   <button
                     onClick={() => onToggleBookmark(item.id)}
                     className={`p-1 rounded-lg ${
-                      isBookmarked ? 'text-amber-500' : 'text-slate-400 hover:text-amber-500'
+                      isBookmarked
+                        ? "text-amber-500"
+                        : "text-slate-400 hover:text-amber-500"
                     }`}
                   >
-                    <Bookmark className="w-4 h-4" fill={isBookmarked ? 'currentColor' : 'none'} />
+                    <Bookmark
+                      className="w-4 h-4"
+                      fill={isBookmarked ? "currentColor" : "none"}
+                    />
                   </button>
                 </div>
 
@@ -231,19 +242,25 @@ export default function QuizEngine({
                 <div className="text-xs space-y-1">
                   <div>
                     <span className="text-slate-500">Your answer: </span>
-                    <span className={ok ? 'text-emerald-500 font-semibold' : 'text-rose-500 font-semibold'}>
-                      {userAns === undefined || userAns === ''
-                        ? 'Unanswered'
-                        : item.type === 'mcq'
-                        ? item.options[userAns]
-                        : String(userAns)}
+                    <span
+                      className={
+                        ok
+                          ? "text-emerald-500 font-semibold"
+                          : "text-rose-500 font-semibold"
+                      }
+                    >
+                      {userAns === undefined || userAns === ""
+                        ? "Unanswered"
+                        : item.type === "mcq"
+                          ? item.options[userAns]
+                          : String(userAns)}
                     </span>
                   </div>
                   {!ok && (
                     <div>
                       <span className="text-slate-500">Correct answer: </span>
                       <span className="text-emerald-500 font-semibold">
-                        {item.type === 'mcq'
+                        {item.type === "mcq"
                           ? item.options[item.answer]
                           : String(item.answer)}
                       </span>
@@ -261,7 +278,10 @@ export default function QuizEngine({
                       Worked Solution
                     </div>
                     {item.steps.map((st, sIdx) => (
-                      <div key={sIdx} className="text-xs text-slate-700 dark:text-slate-300">
+                      <div
+                        key={sIdx}
+                        className="text-xs text-slate-700 dark:text-slate-300"
+                      >
                         <MathText text={st} />
                       </div>
                     ))}
@@ -280,15 +300,14 @@ export default function QuizEngine({
   const isCorrect = isChecked ? checkQuestionAnswer(q, userAns) : false;
   const isBookmarked = bookmarks.includes(q.id);
   const typeLabel = {
-    tf: 'True / False',
-    mcq: 'Multiple Choice',
-    fill: 'Fill in the Blank',
-    calc: 'Calculation',
+    tf: "True / False",
+    mcq: "Multiple Choice",
+    fill: "Fill in the Blank",
+    calc: "Calculation",
   }[q.type];
 
   return (
     <div className="max-w-4xl mx-auto space-y-5">
-      {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <button
@@ -301,7 +320,9 @@ export default function QuizEngine({
             <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
               {title}
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {subtitle}
+            </p>
           </div>
         </div>
 
@@ -355,11 +376,14 @@ export default function QuizEngine({
             title="Bookmark question"
             className={`p-2 rounded-xl border transition-colors ${
               isBookmarked
-                ? 'border-amber-500/40 bg-amber-500/10 text-amber-500'
-                : 'border-slate-200 dark:border-slate-800 text-slate-400 hover:text-amber-500'
+                ? "border-amber-500/40 bg-amber-500/10 text-amber-500"
+                : "border-slate-200 dark:border-slate-800 text-slate-400 hover:text-amber-500"
             }`}
           >
-            <Bookmark className="w-4 h-4" fill={isBookmarked ? 'currentColor' : 'none'} />
+            <Bookmark
+              className="w-4 h-4"
+              fill={isBookmarked ? "currentColor" : "none"}
+            />
           </button>
         </div>
 
@@ -369,20 +393,22 @@ export default function QuizEngine({
         </div>
 
         {/* Answer Input Area */}
-        {q.type === 'tf' && (
+        {q.type === "tf" && (
           <div className="grid grid-cols-2 gap-3">
             {[true, false].map((val) => {
               const selected = userAns === val;
               let style =
-                'border-slate-200 dark:border-slate-700 hover:border-indigo-500/50 text-slate-800 dark:text-slate-200';
+                "border-slate-200 dark:border-slate-700 hover:border-indigo-500/50 text-slate-800 dark:text-slate-200";
               if (isChecked) {
                 if (val === q.answer) {
-                  style = 'border-emerald-500 bg-emerald-500/15 text-emerald-500';
+                  style =
+                    "border-emerald-500 bg-emerald-500/15 text-emerald-500";
                 } else if (selected && val !== q.answer) {
-                  style = 'border-rose-500 bg-rose-500/15 text-rose-500';
+                  style = "border-rose-500 bg-rose-500/15 text-rose-500";
                 }
               } else if (selected) {
-                style = 'border-indigo-500 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300';
+                style =
+                  "border-indigo-500 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300";
               }
               return (
                 <button
@@ -390,28 +416,31 @@ export default function QuizEngine({
                   onClick={() => handleSelectOption(val)}
                   className={`p-4 rounded-xl border-2 font-semibold text-sm transition-all ${style}`}
                 >
-                  {val ? 'True (T)' : 'False (F)'}
+                  {val ? "True (T)" : "False (F)"}
                 </button>
               );
             })}
           </div>
         )}
 
-        {q.type === 'mcq' && (
+        {q.type === "mcq" && (
           <div className="space-y-2.5">
             {q.options.map((opt, idx) => {
-              const letter = ['A', 'B', 'C', 'D'][idx];
+              const letter = ["A", "B", "C", "D"][idx];
               const selected = userAns === idx;
               let style =
-                'border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 text-slate-800 dark:text-slate-200';
+                "border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 text-slate-800 dark:text-slate-200";
               if (isChecked) {
                 if (idx === q.answer) {
-                  style = 'border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300';
+                  style =
+                    "border-emerald-500 bg-emerald-500/15 text-emerald-600 dark:text-emerald-300";
                 } else if (selected && idx !== q.answer) {
-                  style = 'border-rose-500 bg-rose-500/15 text-rose-600 dark:text-rose-300';
+                  style =
+                    "border-rose-500 bg-rose-500/15 text-rose-600 dark:text-rose-300";
                 }
               } else if (selected) {
-                style = 'border-indigo-500 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300';
+                style =
+                  "border-indigo-500 bg-indigo-500/15 text-indigo-600 dark:text-indigo-300";
               }
               return (
                 <button
@@ -431,19 +460,19 @@ export default function QuizEngine({
           </div>
         )}
 
-        {(q.type === 'fill' || q.type === 'calc') && (
+        {(q.type === "fill" || q.type === "calc") && (
           <div className="flex flex-col sm:flex-row gap-2.5">
             <input
               type="text"
-              value={userAns ?? ''}
+              value={userAns ?? ""}
               disabled={isChecked}
               onChange={(e) =>
                 setResponses((prev) => ({ ...prev, [q.id]: e.target.value }))
               }
               placeholder={
-                q.type === 'calc'
-                  ? 'Enter final answer (e.g., 8.29 MB or (4, 5))'
-                  : 'Type your answer...'
+                q.type === "calc"
+                  ? "Enter final answer (e.g., 8.29 MB or (4, 5))"
+                  : "Type your answer..."
               }
               className="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
@@ -463,8 +492,8 @@ export default function QuizEngine({
           <div
             className={`rounded-xl border p-4 space-y-3 ${
               isCorrect
-                ? 'border-emerald-500/30 bg-emerald-500/10'
-                : 'border-rose-500/30 bg-rose-500/10'
+                ? "border-emerald-500/30 bg-emerald-500/10"
+                : "border-rose-500/30 bg-rose-500/10"
             }`}
           >
             <div className="flex items-center justify-between">
@@ -472,14 +501,18 @@ export default function QuizEngine({
                 {isCorrect ? (
                   <>
                     <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                    <span className="text-emerald-600 dark:text-emerald-400">Correct!</span>
+                    <span className="text-emerald-600 dark:text-emerald-400">
+                      Correct!
+                    </span>
                   </>
                 ) : (
                   <>
                     <XCircle className="w-5 h-5 text-rose-500" />
                     <span className="text-rose-600 dark:text-rose-400">
-                      Incorrect — Answer:{' '}
-                      {q.type === 'mcq' ? q.options[q.answer] : String(q.answer)}
+                      Incorrect — Answer:{" "}
+                      {q.type === "mcq"
+                        ? q.options[q.answer]
+                        : String(q.answer)}
                     </span>
                   </>
                 )}
@@ -492,7 +525,7 @@ export default function QuizEngine({
                   }
                   className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
                 >
-                  {showSteps[q.id] ? 'Hide Steps' : 'Show Worked Steps'}
+                  {showSteps[q.id] ? "Hide Steps" : "Show Worked Steps"}
                   {showSteps[q.id] ? (
                     <ChevronUp className="w-3.5 h-3.5" />
                   ) : (
@@ -512,7 +545,10 @@ export default function QuizEngine({
                   Step-by-Step Worked Solution
                 </div>
                 {q.steps.map((st, sIdx) => (
-                  <div key={sIdx} className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                  <div
+                    key={sIdx}
+                    className="text-xs sm:text-sm text-slate-700 dark:text-slate-300"
+                  >
                     <MathText text={st} />
                   </div>
                 ))}
@@ -538,7 +574,9 @@ export default function QuizEngine({
         </div>
 
         <button
-          onClick={() => setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))}
+          onClick={() =>
+            setCurrentIdx((i) => Math.min(questions.length - 1, i + 1))
+          }
           disabled={currentIdx === questions.length - 1}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white text-sm font-semibold"
         >
