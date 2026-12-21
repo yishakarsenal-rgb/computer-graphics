@@ -348,7 +348,6 @@ export default function QuizEngine({
         </div>
       </div>
 
-      {/* Progress Bar */}
       <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
         <div
           className="h-full bg-indigo-500 transition-all duration-300"
