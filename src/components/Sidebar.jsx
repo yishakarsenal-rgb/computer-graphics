@@ -73,7 +73,6 @@ export default function Sidebar({
           </button>
         </div>
 
-        {/* Nav Links */}
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
           <div className="space-y-1">
             <button
