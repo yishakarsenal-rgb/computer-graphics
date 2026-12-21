@@ -355,7 +355,6 @@ export default function QuizEngine({
         />
       </div>
 
-      {/* Question Card */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 p-6 sm:p-7 space-y-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
