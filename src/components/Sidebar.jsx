@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 import {
   LayoutDashboard,
   BookOpen,
@@ -10,8 +10,8 @@ import {
   RotateCcw,
   GraduationCap,
   X,
-} from 'lucide-react';
-import { getChapterStats } from '../utils/storage';
+} from "lucide-react";
+import { getChapterStats } from "../utils/storage";
 
 export default function Sidebar({
   chapters,
@@ -26,8 +26,8 @@ export default function Sidebar({
   const navBtn = (isActive) =>
     `w-full flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
       isActive
-        ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/20'
-        : 'text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800/80'
+        ? "bg-indigo-600 text-white shadow-sm shadow-indigo-500/20"
+        : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800/80"
     }`;
 
   return (
@@ -41,14 +41,13 @@ export default function Sidebar({
 
       <aside
         className={`fixed top-0 left-0 z-50 h-screen w-72 flex flex-col border-r border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/95 backdrop-blur-md transition-transform duration-200 lg:translate-x-0 lg:static lg:shrink-0 ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
+          isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        {/* Brand */}
         <div className="flex items-center justify-between px-4 py-4 border-b border-slate-200 dark:border-slate-800">
           <button
             onClick={() => {
-              onNavigate({ type: 'dashboard' });
+              onNavigate({ type: "dashboard" });
               onClose();
             }}
             className="flex items-center gap-3 text-left"
@@ -79,10 +78,10 @@ export default function Sidebar({
           <div className="space-y-1">
             <button
               onClick={() => {
-                onNavigate({ type: 'dashboard' });
+                onNavigate({ type: "dashboard" });
                 onClose();
               }}
-              className={navBtn(activeView.type === 'dashboard')}
+              className={navBtn(activeView.type === "dashboard")}
             >
               <span className="flex items-center gap-2.5">
                 <LayoutDashboard className="w-4 h-4" />
@@ -92,10 +91,12 @@ export default function Sidebar({
 
             <button
               onClick={() => {
-                onNavigate({ type: 'search', tab: 'search' });
+                onNavigate({ type: "search", tab: "search" });
                 onClose();
               }}
-              className={navBtn(activeView.type === 'search' && activeView.tab !== 'bookmarks')}
+              className={navBtn(
+                activeView.type === "search" && activeView.tab !== "bookmarks",
+              )}
             >
               <span className="flex items-center gap-2.5">
                 <Search className="w-4 h-4" />
@@ -105,10 +106,12 @@ export default function Sidebar({
 
             <button
               onClick={() => {
-                onNavigate({ type: 'search', tab: 'bookmarks' });
+                onNavigate({ type: "search", tab: "bookmarks" });
                 onClose();
               }}
-              className={navBtn(activeView.type === 'search' && activeView.tab === 'bookmarks')}
+              className={navBtn(
+                activeView.type === "search" && activeView.tab === "bookmarks",
+              )}
             >
               <span className="flex items-center gap-2.5">
                 <Bookmark className="w-4 h-4" />
@@ -117,9 +120,10 @@ export default function Sidebar({
               {state.bookmarks.length > 0 && (
                 <span
                   className={`text-xs px-2 py-0.5 rounded-full font-semibold ${
-                    activeView.type === 'search' && activeView.tab === 'bookmarks'
-                      ? 'bg-white/20 text-white'
-                      : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                    activeView.type === "search" &&
+                    activeView.tab === "bookmarks"
+                      ? "bg-white/20 text-white"
+                      : "bg-amber-500/15 text-amber-600 dark:text-amber-400"
                   }`}
                 >
                   {state.bookmarks.length}
@@ -137,13 +141,18 @@ export default function Sidebar({
               {chapters.map((ch) => {
                 const stats = getChapterStats(ch, state);
                 const isActive =
-                  (activeView.type === 'chapter' || activeView.type === 'quiz') &&
+                  (activeView.type === "chapter" ||
+                    activeView.type === "quiz") &&
                   activeView.chapterId === ch.id;
                 return (
                   <button
                     key={ch.id}
                     onClick={() => {
-                      onNavigate({ type: 'chapter', chapterId: ch.id, tab: 'notes' });
+                      onNavigate({
+                        type: "chapter",
+                        chapterId: ch.id,
+                        tab: "notes",
+                      });
                       onClose();
                     }}
                     className={navBtn(isActive)}
@@ -157,8 +166,8 @@ export default function Sidebar({
                     <span
                       className={`text-[11px] font-mono px-1.5 py-0.5 rounded-md shrink-0 ${
                         isActive
-                          ? 'bg-white/20 text-white'
-                          : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                          ? "bg-white/20 text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
                       }`}
                     >
                       {stats.completionPct}%
@@ -176,10 +185,10 @@ export default function Sidebar({
             </div>
             <button
               onClick={() => {
-                onNavigate({ type: 'lab' });
+                onNavigate({ type: "lab" });
                 onClose();
               }}
-              className={navBtn(activeView.type === 'lab')}
+              className={navBtn(activeView.type === "lab")}
             >
               <span className="flex items-center gap-2.5">
                 <Terminal className="w-4 h-4" />
@@ -195,7 +204,7 @@ export default function Sidebar({
             onClick={onToggleTheme}
             className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors"
           >
-            {state.theme === 'dark' ? (
+            {state.theme === "dark" ? (
               <>
                 <Sun className="w-3.5 h-3.5 text-amber-400" /> Light Mode
               </>
@@ -208,7 +217,11 @@ export default function Sidebar({
 
           <button
             onClick={() => {
-              if (window.confirm('Reset all quiz progress, bookmarks, and exam history?')) {
+              if (
+                window.confirm(
+                  "Reset all quiz progress, bookmarks, and exam history?",
+                )
+              ) {
                 onResetProgress();
               }
             }}
