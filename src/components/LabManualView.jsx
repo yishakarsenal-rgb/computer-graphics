@@ -76,7 +76,6 @@ export default function LabManualView({ labManual, onNavigate }) {
         </pre>
       </div>
 
-      {/* Experiments Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {experiments.map((exp) => (
           <div
