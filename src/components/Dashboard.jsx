@@ -189,7 +189,6 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* Chapter Cards */}
       <div>
         <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
           Chapters 1–5 &amp; Lab Manual
