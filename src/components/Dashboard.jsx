@@ -221,7 +221,6 @@ export default function Dashboard({
                     {ch.subtitle}
                   </p>
 
-                  {/* Progress Bar */}
                   <div className="mt-4 space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-slate-500 dark:text-slate-400">
