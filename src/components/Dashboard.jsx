@@ -71,7 +71,6 @@ export default function Dashboard({
 
   return (
     <div className="space-y-8">
-      {/* Hero Banner */}
       <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-indigo-600/15 via-slate-900/5 to-cyan-500/10 dark:from-indigo-950/60 dark:via-slate-900 dark:to-cyan-950/40 p-6 sm:p-8">
         <div className="max-w-3xl space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20">
