@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { Terminal, Copy, Check, BookOpen, ArrowLeft } from 'lucide-react';
+import React, { useState } from "react";
+import { Terminal, Copy, Check, BookOpen, ArrowLeft } from "lucide-react";
 
 export default function LabManualView({ labManual, onNavigate }) {
   const [copiedId, setCopiedId] = useState(null);
-  const [filterChapter, setFilterChapter] = useState('all');
+  const [filterChapter, setFilterChapter] = useState("all");
 
   const copyCode = (id, text) => {
     navigator.clipboard?.writeText(text);
@@ -12,16 +12,18 @@ export default function LabManualView({ labManual, onNavigate }) {
   };
 
   const experiments =
-    filterChapter === 'all'
+    filterChapter === "all"
       ? labManual.experiments
-      : labManual.experiments.filter((e) => String(e.chapterLink) === filterChapter);
+      : labManual.experiments.filter(
+          (e) => String(e.chapterLink) === filterChapter,
+        );
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <button
-            onClick={() => onNavigate({ type: 'dashboard' })}
+            onClick={() => onNavigate({ type: "dashboard" })}
             className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-indigo-500 mb-2"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -33,7 +35,9 @@ export default function LabManualView({ labManual, onNavigate }) {
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">
             {labManual.title}
           </h1>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">{labManual.overview}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+            {labManual.overview}
+          </p>
         </div>
 
         <select
@@ -49,7 +53,6 @@ export default function LabManualView({ labManual, onNavigate }) {
         </select>
       </div>
 
-      {/* BGI Setup Boilerplate */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
@@ -57,11 +60,15 @@ export default function LabManualView({ labManual, onNavigate }) {
             Standard C / graphics.h Program Structure
           </div>
           <button
-            onClick={() => copyCode('setup', labManual.setupCode)}
+            onClick={() => copyCode("setup", labManual.setupCode)}
             className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-cyan-500"
           >
-            {copiedId === 'setup' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-            {copiedId === 'setup' ? 'Copied' : 'Copy'}
+            {copiedId === "setup" ? (
+              <Check className="w-3.5 h-3.5" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
+            {copiedId === "setup" ? "Copied" : "Copy"}
           </button>
         </div>
         <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 text-xs font-mono overflow-x-auto leading-relaxed">
@@ -84,9 +91,9 @@ export default function LabManualView({ labManual, onNavigate }) {
                 <button
                   onClick={() =>
                     onNavigate({
-                      type: 'chapter',
+                      type: "chapter",
                       chapterId: `chapter${exp.chapterLink}`,
-                      tab: 'notes',
+                      tab: "notes",
                     })
                   }
                   className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-500/20"
@@ -95,9 +102,14 @@ export default function LabManualView({ labManual, onNavigate }) {
                   Ch. {exp.chapterLink} Theory
                 </button>
               </div>
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">{exp.title}</h3>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                {exp.title}
+              </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                <strong className="text-slate-700 dark:text-slate-300">Aim:</strong> {exp.aim}
+                <strong className="text-slate-700 dark:text-slate-300">
+                  Aim:
+                </strong>{" "}
+                {exp.aim}
               </p>
               <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 {exp.keyIdea}
@@ -127,7 +139,8 @@ export default function LabManualView({ labManual, onNavigate }) {
       {/* graphics.h Reference */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5">
         <h2 className="text-base font-bold text-slate-900 dark:text-white mb-3">
-          Essential <code className="font-mono text-cyan-500">graphics.h</code> Functions
+          Essential <code className="font-mono text-cyan-500">graphics.h</code>{" "}
+          Functions
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {labManual.functions.map((fn, idx) => (
@@ -138,7 +151,9 @@ export default function LabManualView({ labManual, onNavigate }) {
               <div className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-400">
                 {fn.name}
               </div>
-              <div className="text-xs text-slate-600 dark:text-slate-300 mt-1">{fn.desc}</div>
+              <div className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                {fn.desc}
+              </div>
             </div>
           ))}
         </div>
