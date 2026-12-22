@@ -1,4 +1,4 @@
-import React from 'react';
+import React from "react";
 import {
   CheckCircle2,
   Target,
@@ -10,23 +10,28 @@ import {
   Trophy,
   ArrowRight,
   Sparkles,
-} from 'lucide-react';
-import { getChapterStats, getGlobalStats } from '../utils/storage';
+} from "lucide-react";
+import { getChapterStats, getGlobalStats } from "../utils/storage";
 
-export default function Dashboard({ chapters, labManual, state, onNavigate, onStartQuiz }) {
+export default function Dashboard({
+  chapters,
+  labManual,
+  state,
+  onNavigate,
+  onStartQuiz,
+}) {
   const global = getGlobalStats(chapters, state);
 
   const launchMixedMockExam = () => {
-    // 50-question mixed exit exam (10 random from each chapter)
     const selected = chapters.flatMap((ch) => {
       const shuffled = [...ch.questions].sort(() => Math.random() - 0.5);
       return shuffled.slice(0, 10);
     });
     onStartQuiz({
-      title: 'Full Exit Exam Simulation (50 Questions)',
-      subtitle: '10 questions from each of Chapters 1–5',
-      chapterId: 'mixed',
-      mode: 'exam',
+      title: "Full Exit Exam Simulation (50 Questions)",
+      subtitle: "10 questions from each of Chapters 1–5",
+      chapterId: "mixed",
+      mode: "exam",
       questions: selected,
       timeLimitSec: 50 * 60,
     });
@@ -41,26 +46,26 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
       });
     if (missedOrBookmarked.length === 0) return;
     onStartQuiz({
-      title: 'Review: Bookmarked & Missed Questions',
+      title: "Review: Bookmarked & Missed Questions",
       subtitle: `${missedOrBookmarked.length} questions targeted for review`,
-      chapterId: 'review',
-      mode: 'practice',
+      chapterId: "review",
+      mode: "practice",
       questions: missedOrBookmarked,
     });
   };
 
   const masteryBadge = (mastery) => {
     switch (mastery) {
-      case 'Mastered':
-        return 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30';
-      case 'Proficient':
-        return 'bg-cyan-500/15 text-cyan-500 border-cyan-500/30';
-      case 'Developing':
-        return 'bg-amber-500/15 text-amber-500 border-amber-500/30';
-      case 'Needs Review':
-        return 'bg-rose-500/15 text-rose-500 border-rose-500/30';
+      case "Mastered":
+        return "bg-emerald-500/15 text-emerald-500 border-emerald-500/30";
+      case "Proficient":
+        return "bg-cyan-500/15 text-cyan-500 border-cyan-500/30";
+      case "Developing":
+        return "bg-amber-500/15 text-amber-500 border-amber-500/30";
+      case "Needs Review":
+        return "bg-rose-500/15 text-rose-500 border-rose-500/30";
       default:
-        return 'bg-slate-500/15 text-slate-400 border-slate-500/20';
+        return "bg-slate-500/15 text-slate-400 border-slate-500/20";
     }
   };
 
@@ -77,9 +82,10 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
             Master Graphics Systems, Math, Rasterization, OpenGL &amp; Lighting
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-            500 exam-grade questions grounded directly in your Chapters 1–5 lecture notes plus the
-            12-experiment Lab Manual. Practice with step-by-step worked solutions or test yourself
-            under timed exam conditions.
+            500 exam-grade questions grounded directly in your Chapters 1–5
+            lecture notes plus the 12-experiment Lab Manual. Practice with
+            step-by-step worked solutions or test yourself under timed exam
+            conditions.
           </p>
           <div className="pt-2 flex flex-wrap gap-3">
             <button
@@ -110,8 +116,10 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
             <CheckCircle2 className="w-4 h-4 text-indigo-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {global.totalAnswered}{' '}
-            <span className="text-sm font-normal text-slate-400">/ {global.totalQuestions}</span>
+            {global.totalAnswered}{" "}
+            <span className="text-sm font-normal text-slate-400">
+              / {global.totalQuestions}
+            </span>
           </div>
           <div className="mt-2 h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
             <div
@@ -129,7 +137,7 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
             <Target className="w-4 h-4 text-emerald-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-white">
-            {global.totalAnswered > 0 ? `${global.overallAccuracy}%` : '—'}
+            {global.totalAnswered > 0 ? `${global.overallAccuracy}%` : "—"}
           </div>
           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             {global.totalCorrect} correct · {global.missedCount} missed
@@ -145,7 +153,7 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
             {global.bookmarkCount}
           </div>
           <button
-            onClick={() => onNavigate({ type: 'search', tab: 'bookmarks' })}
+            onClick={() => onNavigate({ type: "search", tab: "bookmarks" })}
             className="mt-1 text-xs text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
           >
             Open Review Queue →
@@ -160,8 +168,8 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
           {global.weakTopics.length === 0 ? (
             <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
               {global.totalAnswered === 0
-                ? 'Answer questions to detect weak topics.'
-                : 'No weak topics detected yet! Keep it up.'}
+                ? "Answer questions to detect weak topics."
+                : "No weak topics detected yet! Keep it up."}
             </div>
           ) : (
             <ul className="mt-2 space-y-1">
@@ -173,7 +181,9 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
                   <span className="truncate pr-2">
                     Ch.{t.chapter} {t.topic}
                   </span>
-                  <span className="font-mono text-rose-500 font-semibold">{t.accuracy}%</span>
+                  <span className="font-mono text-rose-500 font-semibold">
+                    {t.accuracy}%
+                  </span>
                 </li>
               ))}
             </ul>
@@ -201,7 +211,7 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
                     </span>
                     <span
                       className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${masteryBadge(
-                        stats.mastery
+                        stats.mastery,
                       )}`}
                     >
                       {stats.mastery}
@@ -234,16 +244,16 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
 
                   <div className="mt-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
                     <span>
-                      Accuracy:{' '}
+                      Accuracy:{" "}
                       <strong className="text-slate-800 dark:text-slate-200">
-                        {stats.answered > 0 ? `${stats.accuracyPct}%` : '—'}
+                        {stats.answered > 0 ? `${stats.accuracyPct}%` : "—"}
                       </strong>
                     </span>
                     <span className="flex items-center gap-1">
                       <Trophy className="w-3.5 h-3.5 text-amber-500" />
-                      Best:{' '}
+                      Best:{" "}
                       <strong className="text-slate-800 dark:text-slate-200">
-                        {stats.bestScore !== null ? `${stats.bestScore}%` : '—'}
+                        {stats.bestScore !== null ? `${stats.bestScore}%` : "—"}
                       </strong>
                     </span>
                   </div>
@@ -252,7 +262,11 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
                 <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2">
                   <button
                     onClick={() =>
-                      onNavigate({ type: 'chapter', chapterId: ch.id, tab: 'notes' })
+                      onNavigate({
+                        type: "chapter",
+                        chapterId: ch.id,
+                        tab: "notes",
+                      })
                     }
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-colors"
                   >
@@ -261,7 +275,11 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
                   </button>
                   <button
                     onClick={() =>
-                      onNavigate({ type: 'chapter', chapterId: ch.id, tab: 'quiz' })
+                      onNavigate({
+                        type: "chapter",
+                        chapterId: ch.id,
+                        tab: "quiz",
+                      })
                     }
                     className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
                   >
@@ -291,14 +309,15 @@ export default function Dashboard({ chapters, labManual, state, onNavigate, onSt
                 {labManual.subtitle}
               </p>
               <p className="mt-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                Includes C / <code className="font-mono">graphics.h</code> implementations for DDA,
-                Bresenham, Midpoint Circle, Ellipse, 2D/3D Transforms, Flood Fill, Bézier Curves,
-                and Keyframe Animation.
+                Includes C / <code className="font-mono">graphics.h</code>{" "}
+                implementations for DDA, Bresenham, Midpoint Circle, Ellipse,
+                2D/3D Transforms, Flood Fill, Bézier Curves, and Keyframe
+                Animation.
               </p>
             </div>
             <div className="mt-5 pt-4 border-t border-slate-200/70 dark:border-slate-800">
               <button
-                onClick={() => onNavigate({ type: 'lab' })}
+                onClick={() => onNavigate({ type: "lab" })}
                 className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white transition-colors"
               >
                 <Terminal className="w-3.5 h-3.5" />
