@@ -107,7 +107,6 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* Global Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-medium">
