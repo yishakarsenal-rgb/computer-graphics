@@ -1,5 +1,5 @@
-import React from 'react';
-import katex from 'katex';
+import React from "react";
+import katex from "katex";
 
 function renderKatex(tex, displayMode) {
   try {
@@ -13,22 +13,20 @@ function renderKatex(tex, displayMode) {
   }
 }
 
-/**
- * Renders text with inline $...$, display $$...$$, and inline `code` spans.
- */
-export default function MathText({ text, className = '' }) {
+export default function MathText({ text, className = "" }) {
   if (!text) return null;
   const str = String(text);
 
   // Split on $$...$$, $...$, `...`, or **...**
-  const tokenRegex = /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|`[^`\n]+?`|\*\*[^*\n]+?\*\*)/g;
+  const tokenRegex =
+    /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|`[^`\n]+?`|\*\*[^*\n]+?\*\*)/g;
   const parts = str.split(tokenRegex);
 
   return (
     <span className={className}>
       {parts.map((part, idx) => {
         if (!part) return null;
-        if (part.startsWith('$$') && part.endsWith('$$')) {
+        if (part.startsWith("$$") && part.endsWith("$$")) {
           const math = part.slice(2, -2);
           return (
             <span
@@ -38,7 +36,7 @@ export default function MathText({ text, className = '' }) {
             />
           );
         }
-        if (part.startsWith('$') && part.endsWith('$')) {
+        if (part.startsWith("$") && part.endsWith("$")) {
           const math = part.slice(1, -1);
           return (
             <span
@@ -47,7 +45,7 @@ export default function MathText({ text, className = '' }) {
             />
           );
         }
-        if (part.startsWith('`') && part.endsWith('`')) {
+        if (part.startsWith("`") && part.endsWith("`")) {
           return (
             <code
               key={idx}
@@ -57,9 +55,12 @@ export default function MathText({ text, className = '' }) {
             </code>
           );
         }
-        if (part.startsWith('**') && part.endsWith('**')) {
+        if (part.startsWith("**") && part.endsWith("**")) {
           return (
-            <strong key={idx} className="font-semibold text-slate-900 dark:text-white">
+            <strong
+              key={idx}
+              className="font-semibold text-slate-900 dark:text-white"
+            >
               {part.slice(2, -2)}
             </strong>
           );
