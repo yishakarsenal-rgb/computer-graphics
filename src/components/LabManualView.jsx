@@ -135,7 +135,6 @@ export default function LabManualView({ labManual, onNavigate }) {
         ))}
       </div>
 
-      {/* graphics.h Reference */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/70 p-5">
         <h2 className="text-base font-bold text-slate-900 dark:text-white mb-3">
           Essential <code className="font-mono text-cyan-500">graphics.h</code>{" "}
