@@ -17,7 +17,6 @@ export default function MathText({ text, className = "" }) {
   if (!text) return null;
   const str = String(text);
 
-  // Split on $$...$$, $...$, `...`, or **...**
   const tokenRegex =
     /(\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|`[^`\n]+?`|\*\*[^*\n]+?\*\*)/g;
   const parts = str.split(tokenRegex);
