@@ -287,7 +287,6 @@ export default function Dashboard({
             );
           })}
 
-          {/* Lab Manual Card */}
           <div className="flex flex-col justify-between rounded-2xl border border-slate-200 dark:border-slate-800 bg-gradient-to-br from-slate-50 to-cyan-50/40 dark:from-slate-900/90 dark:to-cyan-950/20 p-5 hover:border-cyan-500/50 transition-all">
             <div>
               <div className="flex items-start justify-between gap-2">
