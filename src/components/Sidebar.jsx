@@ -60,7 +60,7 @@ export default function Sidebar({
                 CG Exit Exam Prep
               </div>
               <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                500 Questions · Ch 1–5 + Lab
+                600 Questions · Ch 1–6 + Lab
               </div>
             </div>
           </button>

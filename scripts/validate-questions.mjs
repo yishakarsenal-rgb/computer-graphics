@@ -7,7 +7,7 @@ const seenQuestions = new Set();
 let totalQuestions = 0;
 let errors = 0;
 
-for (let ch = 1; ch <= 5; ch++) {
+for (let ch = 1; ch <= 6; ch++) {
   const filePath = path.join(dataDir, `chapter${ch}.json`);
   const data = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
 
@@ -83,8 +83,8 @@ for (let ch = 1; ch <= 5; ch++) {
 }
 
 console.log(`Total questions: ${totalQuestions}`);
-if (totalQuestions !== 500 || errors > 0) {
+if (totalQuestions !== 600 || errors > 0) {
   console.error(`Validation FAILED with ${errors} errors.`);
   process.exit(1);
 }
-console.log('Validation PASSED: All 500 questions verified with 0 errors!');
+console.log('Validation PASSED: All 600 questions verified with 0 errors!');

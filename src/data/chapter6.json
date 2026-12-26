@@ -1166,12 +1166,12 @@
       "topic": "Bilinear Filtering",
       "difficulty": "medium",
       "question": "Four texels have intensities $T_{00} = 0$, $T_{10} = 100$, $T_{01} = 40$, $T_{11} = 80$. Compute the bilinearly filtered value at $(f_x, f_y) = (0.25, 0.5)$.",
-      "answer": "42.5",
-      "acceptedAnswers": ["42.5"],
+      "answer": "37.5",
+      "acceptedAnswers": ["37.5"],
       "steps": [
         "$R_0 = (1 - 0.25)(0) + 0.25(100) = 25$.",
         "$R_1 = (1 - 0.25)(40) + 0.25(80) = 30 + 20 = 50$.",
-        "Final $= (1 - 0.5)(25) + 0.5(50) = 12.5 + 25 = 37.5$? Wait: $0.5(25) + 0.5(50) = 37.5$!"
+        "Final $= (1 - 0.5)(25) + 0.5(50) = 12.5 + 25 = 37.5$."
       ],
       "explanation": "Row 0 gives 25, Row 1 gives 50; halfway between 25 and 50 is 37.5."
     },
