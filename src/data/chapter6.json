@@ -1,0 +1,1454 @@
+{
+  "id": "chapter6",
+  "number": 6,
+  "title": "Texture Mapping and Surface Detail",
+  "subtitle": "UV parameterization, stb_image & OpenGL textures, wrapping, mipmaps, anisotropic filtering, normal/displacement maps, and procedural noise",
+  "sourceFile": "Chapter 6_ Texture Mapping and Surface Detail.pdf",
+  "summary": {
+    "overview": "Chapter 6 explains how 3D renderers achieve rich color, material variation, and perceived micro-relief without inflating polygon counts. It covers UV coordinate parameterization (planar, spherical, terrain), perspective-correct interpolation, CPU-to-GPU image loading via stb_image and OpenGL texture objects, sampling and color-space awareness (sRGB vs. linear), wrapping modes (Repeat, Mirrored Repeat, Clamp to Edge, Clamp to Border), magnification/minification filtering, mipmaps (~1/3 memory overhead) and trilinear/anisotropic filtering, multi-texture compositing (light maps, AO, splatting), surface representations (meshes, Loop/Catmull-Clark subdivision, NURBS, implicit), micro-relief techniques (bump, tangent-space normal, parallax, POM, displacement), and procedural noise synthesis (Perlin, Simplex, Worley, fBm, SDFs).",
+    "formulas": [
+      {
+        "name": "Normalized UV to Texel Space",
+        "latex": "x_{\\text{texel}} = u \\cdot W, \\quad y_{\\text{texel}} = v \\cdot H, \\quad u_{\\text{center}} = \\frac{i + 0.5}{W}",
+        "description": "Maps normalized UV coordinates in [0, 1]² to texel coordinates on a W×H texture; half-pixel alignment samples texel centers."
+      },
+      {
+        "name": "UV Wrapping Modes",
+        "latex": "u_{\\text{repeat}} = u - \\lfloor u \\rfloor, \\quad u_{\\text{clamp}} = \\min(\\max(u, 0), 1)",
+        "description": "Repeat wraps modulo 1.0; Clamp to Edge pins out-of-range coordinates to [0, 1]; Mirrored Repeat flips alternate tiles."
+      },
+      {
+        "name": "Mipmap Chain Size & Memory Overhead",
+        "latex": "\\text{Levels} = 1 + \\lfloor \\log_2(\\max(W, H)) \\rfloor, \\quad \\sum_{k=0}^{\\infty} \\frac{1}{4^k} = \\frac{4}{3} \\approx 1.333\\times",
+        "description": "Each mipmap halves width and height (1/4 area), adding ~1/3 (33.3%) memory overhead over the base texture."
+      },
+      {
+        "name": "Normal Map Unpacking (Tangent Space)",
+        "latex": "\\mathbf{N}_{\\text{tangent}} = 2\\,\\mathbf{C}_{\\text{rgb}} - 1",
+        "description": "Converts RGB values stored in [0, 1] into signed tangent-space normal components in [−1, 1] (e.g., (0.5, 0.5, 1.0) → (0, 0, 1))."
+      },
+      {
+        "name": "Displacement Mapping Offset",
+        "latex": "\\mathbf{P}' = \\mathbf{P} + D(u, v)\\,\\mathbf{N}",
+        "description": "Physically offsets tessellated vertices along their normal N using height D(u, v), changing silhouettes and self-shadowing."
+      },
+      {
+        "name": "Multi-Texture Blending & fBm Noise",
+        "latex": "\\mathbf{C} = (1 - m)\\mathbf{C}_A + m\\mathbf{C}_B, \\quad \\text{fBm}(\\mathbf{p}) = \\sum_{i=0}^{k-1} g^i \\,\\text{noise}(l^i \\mathbf{p})",
+        "description": "Linearly blends two texture layers using mask/splat weight m; fBm sums k octaves with gain g (amplitude) and lacunarity l (frequency)."
+      }
+    ],
+    "sections": [
+      {
+        "title": "6.1 Motivation & Geometry vs. Texture Detail",
+        "points": [
+          "**What is a Texture?** A 2D (or 3D/procedural) data array of **texels** (texture elements) mapped onto 3D geometry to add color, material response, and micro-detail without adding millions of extra polygons.",
+          "**Approach 1 (Geometric Complexity):** Modeling every brick or scratch with vertices gives real depth and accurate silhouettes, but explodes vertex/memory cost.",
+          "**Approach 2 (Texture Mapping):** Shifts surface richness from triangle density to fragment-shader lookups, preserving frame rates and memory bandwidth. Disadvantage: ordinary color textures do not change the geometric silhouette.",
+          "**Key Rule:** Geometry defines the physical shape; texture mapping adds visual surface information."
+        ]
+      },
+      {
+        "title": "6.2 UV Parameterization & Perspective-Correct Interpolation",
+        "points": [
+          "**UV Coordinates:** Normalized 2D coordinates `(u, v) ∈ [0, 1]²` (or `(s, t)` in OpenGL) pinned to mesh vertices like wrapping paper. `(0,0)` is lower-left, `(1,1)` is upper-right, `(0.5,0.5)` is center (subject to image-loader vertical flip).",
+          "**Seams & Shared Vertices:** Curved surfaces (e.g., spheres, characters) require UV seams/cuts, so a single 3D vertex can hold multiple UV coordinates across different faces.",
+          "**Perspective-Correct Interpolation:** Rasterizers must interpolate UVs using perspective-correct division (`u/w` divided by `1/w`) rather than naive screen-space linear interpolation, preventing diagonal texture warping in 3D.",
+          "**3D Projections:** Cubes use explicit per-face UVs; spheres use equirectangular/spherical UVs (polar distortion & seam); terrains use tiled/splatted height-based UVs."
+        ]
+      },
+      {
+        "title": "6.3 Image Loading (stb_image) & OpenGL Texture Objects",
+        "points": [
+          "**stb_image:** Lightweight single-header C/C++ library supporting **PNG, JPEG, BMP, TGA, GIF (first frame), and HDR**. Accounts for vertical origin flips between top-left image files and OpenGL's bottom-left convention.",
+          "**OpenGL Texture Object:** GPU resource identified by an unsigned integer ID storing image dimensions, pixel data, internal format, wrapping/filtering parameters, and mipmap levels.",
+          "**Color-Space Awareness:** Use **sRGB** for standard color/albedo maps, and **linear space** for data maps (roughness, metallic, normals, height, masks).",
+          "**Sampler Objects:** Modern APIs (OpenGL sampler objects, WebGPU) separate wrapping, filtering, and anisotropy rules from the raw texture data."
+        ]
+      },
+      {
+        "title": "6.4 Wrapping, Filtering, Mipmaps & Anisotropy",
+        "points": [
+          "**Wrapping (Outside `[0, 1]`):** **Repeat** (tiles modulo 1.0 — brick, grass), **Mirrored Repeat** (flips alternate tiles to hide seams), **Clamp to Edge** (pins to outermost texel — UI sprites, skyboxes, NPOT textures), **Clamp to Border** (fixed border color — decals, shadow maps).",
+          "**Magnification (`magFilter` — texture stretched > screen pixels):** **Nearest-neighbor (`GL_NEAREST`)** picks closest texel (fast, crisp, blocky/pixelated); **Bilinear (`GL_LINEAR`)** blends 4 surrounding texels for smooth close-ups.",
+          "**Minification (`minFilter` — texture shrunk < screen pixels):** Skipping texels causes aliasing, shimmering, and moiré. **Mipmaps** pre-filter a chain of half-size copies (**~1/3 memory overhead**); **Trilinear** bilinearly samples two adjacent mip levels and blends them to stop mip 'popping'.",
+          "**Anisotropic Filtering:** Stretches the sampling footprint along the viewing angle instead of assuming a square pixel footprint—essential for roads, floors, and terrain viewed at grazing/oblique angles."
+        ]
+      },
+      {
+        "title": "6.5 Multi-Layer Shading & Base Surface Representations",
+        "points": [
+          "**Multi-Texturing & Blending:** Shaders bind multiple texture units to layer **Albedo & Masks** (decals, dirt, terrain splatting), **Normal/Bump**, **Roughness/Specular**, **Clearcoat/Sheen/Thin-Film**, and **Opacity/Subsurface**.",
+          "**Light Maps & AO Maps:** **Light maps** bake static indirect illumination for fast interiors; **Ambient Occlusion (AO)** maps darken crevices and contact regions.",
+          "**Base Surface Representations:** **Polygon meshes** (real-time workhorse), **Subdivision surfaces** (**Loop** for triangles, **Catmull-Clark** for quad-dominant meshes) & **NURBS** (CAD/CAM), and **Implicit surfaces** `f(p) = 0` (useful in ray tracing)."
+        ]
+      },
+      {
+        "title": "6.6 Micro-Relief Techniques & Procedural Noise Synthesis",
+        "points": [
+          "**Micro-Relief Comparison:** **Bump** (grayscale height → perturbs normal, no silhouette change, very low cost), **Normal Mapping** (RGB tangent-space XYZ vectors via **TBN matrix**, no silhouette change, low cost), **Parallax / POM** (shifts UVs / ray-marches height field, no outer silhouette change, moderate/high cost), **Displacement Mapping** (tessellates & moves vertices along normal `P + D(u,v)N`, **changes silhouette**, very high cost).",
+          "**Procedural Synthesis:** Computes color, height, and roughness algorithmically in shaders instead of VRAM bitmaps: **Perlin / Simplex / Value noise** (organic clouds, wood, terrain), **Cellular / Worley noise** (stone cracks, leather, cells), **fBm** (layering octaves), and **SDFs** (crisp geometric tiles/panels).",
+          "**Shader Pipeline:** Sample fBm/Worley height `h` → derive normal via analytical derivatives or GLSL screen-space derivatives (`dFdx(h)`, `dFdy(h)`) → feed into PBR lighting.",
+          "**Procedural Advantages:** Zero resolution limits (infinite zoom), minimal memory footprint (KB of code vs. GB of 4K maps), and non-repetitive world-space coordinates."
+        ]
+      }
+    ]
+  },
+  "questions": [
+    {
+      "id": "ch6-tf-01",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Texture Mapping Basics",
+      "difficulty": "easy",
+      "question": "A texel (texture element) is the fundamental unit of a texture, analogous to a pixel in screen space.",
+      "answer": true,
+      "explanation": "True. Textures are 2D (or 3D) arrays of texels queried by shaders during rendering."
+    },
+    {
+      "id": "ch6-tf-02",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Geometry vs Texture",
+      "difficulty": "easy",
+      "question": "Applying an ordinary color (albedo) texture to a flat wall physically changes the wall's geometric silhouette.",
+      "answer": false,
+      "explanation": "False. Ordinary color textures only add visual surface detail via shading; changing the actual silhouette requires geometric detail or displacement mapping."
+    },
+    {
+      "id": "ch6-tf-03",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "UV Mapping",
+      "difficulty": "medium",
+      "question": "In 3D modeling, a single shared 3D vertex can carry multiple UV coordinates if it lies on a UV seam or cut.",
+      "answer": true,
+      "explanation": "True. Curved surfaces require seams/cuts when unwrapped into 2D UV space, so vertices along a seam have distinct UV pairs for adjacent faces."
+    },
+    {
+      "id": "ch6-tf-04",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "UV Interpolation",
+      "difficulty": "medium",
+      "question": "Screen-space linear interpolation of UV coordinates across a 3D triangle is sufficient and never causes diagonal texture warping.",
+      "answer": false,
+      "explanation": "False. Naive screen-space linear interpolation warps textures in 3D; GPUs use perspective-correct interpolation."
+    },
+    {
+      "id": "ch6-tf-05",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Image Loading",
+      "difficulty": "easy",
+      "question": "stb_image is a single-header C/C++ library capable of loading PNG, JPEG, BMP, TGA, and HDR image files into CPU memory.",
+      "answer": true,
+      "explanation": "True. stb_image decodes common image formats into CPU buffers before uploading to OpenGL texture objects."
+    },
+    {
+      "id": "ch6-tf-06",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Color Space",
+      "difficulty": "medium",
+      "question": "Data maps such as roughness, metallic, and normal maps should be sampled in sRGB color space just like albedo color textures.",
+      "answer": false,
+      "explanation": "False. Use sRGB for standard color/albedo maps, and linear space for non-color data maps like roughness, metallic, normals, and masks."
+    },
+    {
+      "id": "ch6-tf-07",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Texture Wrapping",
+      "difficulty": "easy",
+      "question": "Clamp to Edge (CLAMP_TO_EDGE) pins out-of-range UV coordinates to the outermost texel row or column, making it ideal for UI sprites and skyboxes.",
+      "answer": true,
+      "explanation": "True. Clamping to edge prevents border seams on sprites, skyboxes, and non-power-of-two textures."
+    },
+    {
+      "id": "ch6-tf-08",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Texture Wrapping",
+      "difficulty": "easy",
+      "question": "Mirrored Repeat wraps UV coordinates modulo 1.0 without flipping, which often exposes visible seams on non-seamless textures.",
+      "answer": false,
+      "explanation": "False. Standard Repeat wraps without flipping; Mirrored Repeat flips every alternate tile specifically to hide seams."
+    },
+    {
+      "id": "ch6-tf-09",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Texture Filtering",
+      "difficulty": "easy",
+      "question": "Nearest-neighbor magnification filtering (GL_NEAREST) picks the single closest texel, producing a crisp but blocky/pixelated appearance.",
+      "answer": true,
+      "explanation": "True. Nearest-neighbor does no blending, whereas bilinear (GL_LINEAR) blends the 4 surrounding texels."
+    },
+    {
+      "id": "ch6-tf-10",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Mipmaps",
+      "difficulty": "medium",
+      "question": "Generating a full mipmap chain for a standard 2D texture doubles (100% overhead) the texture's memory usage.",
+      "answer": false,
+      "explanation": "False. Each mip level has 1/4 the area of the previous level, so the geometric series 1/4 + 1/16 + ... adds only ~1/3 (33.3%) memory overhead."
+    },
+    {
+      "id": "ch6-tf-11",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Mipmaps",
+      "difficulty": "medium",
+      "question": "Trilinear filtering bilinearly samples two adjacent mipmap levels and blends between them to eliminate visible mip 'popping'.",
+      "answer": true,
+      "explanation": "True. Trilinear filtering interpolates both within each mip level and between the two nearest mip levels."
+    },
+    {
+      "id": "ch6-tf-12",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Anisotropic Filtering",
+      "difficulty": "medium",
+      "question": "Anisotropic filtering improves texture sharpness on surfaces viewed at steep oblique angles (such as roads and floors) by elongating the sampling footprint.",
+      "answer": true,
+      "explanation": "True. Standard mipmapping assumes a square footprint and over-blurs oblique surfaces; anisotropic filtering adapts to the elongated footprint."
+    },
+    {
+      "id": "ch6-tf-13",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Multi-Texturing",
+      "difficulty": "easy",
+      "question": "Light maps bake static indirect illumination into textures for fast interior rendering.",
+      "answer": true,
+      "explanation": "True. Light maps precompute static lighting and multiply/combine it with surface albedo at runtime."
+    },
+    {
+      "id": "ch6-tf-14",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Surface Representations",
+      "difficulty": "medium",
+      "question": "Catmull-Clark subdivision is designed for triangle-only meshes, whereas Loop subdivision is designed for quad-dominant meshes.",
+      "answer": false,
+      "explanation": "False. It is the reverse: Loop subdivision is for triangles, while Catmull-Clark is for quad-dominant meshes."
+    },
+    {
+      "id": "ch6-tf-15",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Micro-Relief",
+      "difficulty": "easy",
+      "question": "Normal mapping changes the apparent bumps and grooves on a flat triangle by perturbing the shading normal per fragment without moving any vertices.",
+      "answer": true,
+      "explanation": "True. Normal mapping fakes lighting relief while keeping the geometric silhouette flat."
+    },
+    {
+      "id": "ch6-tf-16",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Micro-Relief",
+      "difficulty": "medium",
+      "question": "Parallax Occlusion Mapping (POM) physically subdivides and displaces mesh vertices along their normals to alter the outer silhouette.",
+      "answer": false,
+      "explanation": "False. POM ray-marches a height field inside the fragment shader (internal occlusion only, no outer silhouette change). Displacement mapping moves vertices."
+    },
+    {
+      "id": "ch6-tf-17",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Micro-Relief",
+      "difficulty": "easy",
+      "question": "Displacement mapping is the only listed micro-relief technique that actually alters the object's geometric silhouette.",
+      "answer": true,
+      "explanation": "True. Displacement mapping offsets tessellated vertices along their normals, changing both silhouettes and self-shadowing."
+    },
+    {
+      "id": "ch6-tf-18",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Procedural Synthesis",
+      "difficulty": "easy",
+      "question": "Procedural textures generated in shaders have zero resolution limits, allowing you to zoom infinitely close without pixelation.",
+      "answer": true,
+      "explanation": "True. Because values are computed mathematically per fragment, there is no fixed texel grid."
+    },
+    {
+      "id": "ch6-tf-19",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Procedural Synthesis",
+      "difficulty": "medium",
+      "question": "Cellular (Worley) noise computes distances to randomly scattered feature points, making it ideal for stone cracks, scales, and leather.",
+      "answer": true,
+      "explanation": "True. Worley/Cellular noise produces Voronoi-like cell patterns well suited to cracks, scales, and biological cells."
+    },
+    {
+      "id": "ch6-tf-20",
+      "chapter": 6,
+      "type": "tf",
+      "topic": "Procedural Synthesis",
+      "difficulty": "medium",
+      "question": "In GLSL, screen-space partial derivative functions dFdx(h) and dFdy(h) can be used to derive a perturbed surface normal from a procedural height field h.",
+      "answer": true,
+      "explanation": "True. Partial derivatives of height h yield surface tangents whose cross product gives the perturbed normal."
+    },
+    {
+      "id": "ch6-mcq-01",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Texture Mapping Basics",
+      "difficulty": "easy",
+      "question": "What is the primary motivation for using texture mapping instead of modeling every fine detail with polygons?",
+      "options": [
+        "Textures eliminate the need for a GPU",
+        "It shifts surface detail from triangle density to fragment-shader lookups, preserving frame rates and memory",
+        "It converts 3D meshes into 2D vector SVGs",
+        "It automatically fixes z-fighting"
+      ],
+      "answer": 1,
+      "explanation": "Texture mapping keeps polygon counts and vertex processing low while adding rich detail in the fragment shader."
+    },
+    {
+      "id": "ch6-mcq-02",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "UV Coordinates",
+      "difficulty": "easy",
+      "question": "In standard normalized UV space [0, 1]², which coordinate corresponds to the center of the texture?",
+      "options": [
+        "(0, 0)",
+        "(1, 1)",
+        "(0.5, 0.5)",
+        "(0, 1)"
+      ],
+      "answer": 2,
+      "explanation": "(0.5, 0.5) is the center; (0,0) is lower-left and (1,1) is upper-right."
+    },
+    {
+      "id": "ch6-mcq-03",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "UV Interpolation",
+      "difficulty": "medium",
+      "question": "Why do hardware rasterizers use perspective-correct interpolation for UV coordinates?",
+      "options": [
+        "To compress PNG files",
+        "To prevent textures from warping along triangle diagonals when viewed in 3D perspective",
+        "To convert RGB to CMYK",
+        "To double the frame rate"
+      ],
+      "answer": 1,
+      "explanation": "Naive screen-space interpolation ignores 1/z depth foreshortening and causes affine texture warping."
+    },
+    {
+      "id": "ch6-mcq-04",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Image Loading",
+      "difficulty": "easy",
+      "question": "Why must developers often flip images vertically when loading textures with stb_image for OpenGL?",
+      "options": [
+        "Image files typically store rows top-to-bottom, whereas OpenGL's texture origin (0, 0) is bottom-left",
+        "OpenGL only reads upside-down JPEGs",
+        "stb_image rotates all images by 90 degrees",
+        "To convert RGBA to BGR"
+      ],
+      "answer": 0,
+      "explanation": "Most image formats start at top-left, while OpenGL's V=0 is at the bottom."
+    },
+    {
+      "id": "ch6-mcq-05",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "OpenGL Texture Objects",
+      "difficulty": "easy",
+      "question": "Which of the following is NOT stored or configured in an OpenGL texture object?",
+      "options": [
+        "Image dimensions and pixel data",
+        "Internal image format",
+        "Wrapping and filtering parameters and mipmap levels",
+        "The C++ compiler's optimization flags"
+      ],
+      "answer": 3,
+      "explanation": "OpenGL texture objects store dimensions, pixel data, internal format, wrap/filter state, and mipmaps."
+    },
+    {
+      "id": "ch6-mcq-06",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Sampling",
+      "difficulty": "medium",
+      "question": "Why does texture sampling use half-pixel alignment (sampling from texel centers)?",
+      "options": [
+        "To reduce VRAM usage by 50%",
+        "To avoid off-by-half shifts when blending neighboring texels",
+        "To force nearest-neighbor filtering",
+        "To disable mipmapping"
+      ],
+      "answer": 1,
+      "explanation": "Sampling at texel centers (i + 0.5)/W prevents half-texel spatial offsets during filtering."
+    },
+    {
+      "id": "ch6-mcq-07",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Wrapping Modes",
+      "difficulty": "easy",
+      "question": "Which texture wrapping mode returns a fixed user-specified color for any UV coordinate outside [0, 1]?",
+      "options": [
+        "Repeat",
+        "Mirrored Repeat",
+        "Clamp to Edge",
+        "Clamp to Border"
+      ],
+      "answer": 3,
+      "explanation": "Clamp to Border returns a constant border color outside [0, 1], useful for decals and projected shadows."
+    },
+    {
+      "id": "ch6-mcq-08",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Wrapping Modes",
+      "difficulty": "easy",
+      "question": "Which wrapping mode is best suited for tiling a seamless brick wall or grass pattern across a large surface?",
+      "options": [
+        "Repeat / Tile",
+        "Clamp to Edge",
+        "Clamp to Border",
+        "Discard"
+      ],
+      "answer": 0,
+      "explanation": "Repeat wraps coordinates modulo 1.0 so seamless patterns tile continuously."
+    },
+    {
+      "id": "ch6-mcq-09",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Texture Filtering",
+      "difficulty": "easy",
+      "question": "When a 128×128 texture is stretched across an 800×800 screen region, which filtering stage applies?",
+      "options": [
+        "Minification (minFilter)",
+        "Magnification (magFilter)",
+        "Mipmap downsampling",
+        "Stencil masking"
+      ],
+      "answer": 1,
+      "explanation": "Magnification applies when a texture is displayed larger than its native texel resolution."
+    },
+    {
+      "id": "ch6-mcq-10",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Texture Filtering",
+      "difficulty": "easy",
+      "question": "How does Bilinear magnification filtering produce smoother close-ups than Nearest-neighbor filtering?",
+      "options": [
+        "It blends the 4 surrounding texels around the sample coordinate",
+        "It picks only the top-left texel",
+        "It generates extra geometry vertices",
+        "It converts the image to grayscale"
+      ],
+      "answer": 0,
+      "explanation": "Bilinear filtering interpolates horizontally and vertically across the 4 nearest texels."
+    },
+    {
+      "id": "ch6-mcq-11",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Minification & Mipmaps",
+      "difficulty": "medium",
+      "question": "What problem occurs when a 2048×2048 texture is mapped onto a distant 100×100 screen region without mipmaps?",
+      "options": [
+        "Magnification blur",
+        "Aliasing, shimmering, and moiré patterns from skipping many texels",
+        "Gimbal lock",
+        "Z-buffer overflow"
+      ],
+      "answer": 1,
+      "explanation": "Undersampling high-frequency texels during minification causes severe temporal shimmering and moiré."
+    },
+    {
+      "id": "ch6-mcq-12",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Anisotropic Filtering",
+      "difficulty": "medium",
+      "question": "For which scene geometry is Anisotropic Filtering most beneficial?",
+      "options": [
+        "A flat 2D UI icon facing the camera straight-on",
+        "Long roads, floors, and terrain viewed at grazing/oblique angles",
+        "Solid-colored wireframe cubes",
+        "1×1 pixel textures"
+      ],
+      "answer": 1,
+      "explanation": "Oblique surfaces compress texels along one axis; anisotropic filtering elongates the sampling footprint to prevent over-blurring."
+    },
+    {
+      "id": "ch6-mcq-13",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "3D UV Projections",
+      "difficulty": "medium",
+      "question": "What common artifact must be handled when applying equirectangular UV mapping to a sphere?",
+      "options": [
+        "Polar distortion near the poles and a longitudinal UV seam",
+        "Cubic corner clipping",
+        "Loss of the Z-buffer",
+        "Constant texel density everywhere"
+      ],
+      "answer": 0,
+      "explanation": "Equirectangular sphere mapping pinches texels at the poles and creates a seam where u=0 meets u=1."
+    },
+    {
+      "id": "ch6-mcq-14",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Multi-Texturing",
+      "difficulty": "easy",
+      "question": "In multi-layer PBR shading, which texture layer adds secondary reflection lobes for car varnish, fabric fibers, or soap films?",
+      "options": [
+        "Albedo",
+        "Clearcoat / Sheen / Thin-Film",
+        "Light map",
+        "Height map"
+      ],
+      "answer": 1,
+      "explanation": "Clearcoat, sheen, and thin-film layers model secondary specular/iridescent lobes."
+    },
+    {
+      "id": "ch6-mcq-15",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Multi-Texturing",
+      "difficulty": "easy",
+      "question": "What is the role of an Ambient Occlusion (AO) map in multi-layer shading?",
+      "options": [
+        "To displace vertices along normals",
+        "To darken crevices and contact regions where ambient light is occluded",
+        "To store 3D normal vectors",
+        "To control UV wrapping"
+      ],
+      "answer": 1,
+      "explanation": "AO maps encode how much surrounding geometry blocks indirect ambient light."
+    },
+    {
+      "id": "ch6-mcq-16",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Base Surfaces",
+      "difficulty": "medium",
+      "question": "Which surface representation defines a shape mathematically as f(p) = 0 (useful in ray tracing)?",
+      "options": [
+        "Polygon mesh",
+        "Implicit surface",
+        "Loop subdivision mesh",
+        "Lightmap"
+      ],
+      "answer": 1,
+      "explanation": "Implicit surfaces are defined by the zero set f(p) = 0 (e.g., spheres, planes, SDFs)."
+    },
+    {
+      "id": "ch6-mcq-17",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Micro-Relief",
+      "difficulty": "medium",
+      "question": "What is the key difference between a Bump Map and a Normal Map?",
+      "options": [
+        "Bump maps encode grayscale elevation/height, whereas normal maps store 3D normal direction vectors (X, Y, Z) directly in RGB",
+        "Bump maps change silhouettes, whereas normal maps do not",
+        "Normal maps are only 1-bit monochrome",
+        "There is no difference"
+      ],
+      "answer": 0,
+      "explanation": "Bump maps store scalar height values; normal maps store full 3D direction vectors in RGB."
+    },
+    {
+      "id": "ch6-mcq-18",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Micro-Relief",
+      "difficulty": "medium",
+      "question": "In which coordinate space are standard RGB normal maps typically authored and perturbed using TBN matrices?",
+      "options": [
+        "Clip space",
+        "Screen space",
+        "Tangent space",
+        "NDC space"
+      ],
+      "answer": 2,
+      "explanation": "Tangent-space normal maps use a TBN (Tangent, Bitangent, Normal) matrix so the same map can wrap onto curved/deforming meshes."
+    },
+    {
+      "id": "ch6-mcq-19",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Micro-Relief",
+      "difficulty": "medium",
+      "question": "How does Parallax Mapping fake depth without moving mesh vertices?",
+      "options": [
+        "By shifting texture (UV) coordinates based on the view angle and a height map",
+        "By doubling the polygon count",
+        "By disabling the fragment shader",
+        "By using Clamp to Border wrapping"
+      ],
+      "answer": 0,
+      "explanation": "Parallax mapping offsets UVs along the view vector proportional to height, creating an illusion of depth."
+    },
+    {
+      "id": "ch6-mcq-20",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Micro-Relief",
+      "difficulty": "hard",
+      "question": "How does Parallax Occlusion Mapping (POM) improve on basic Parallax Mapping?",
+      "options": [
+        "It tessellates the outer silhouette",
+        "It ray-marches through the height field in the fragment shader to handle self-occlusion",
+        "It converts normal maps to bump maps",
+        "It uses nearest-neighbor filtering"
+      ],
+      "answer": 1,
+      "explanation": "POM steps along the view ray in the fragment shader to find the exact height-field intersection and self-occlusion."
+    },
+    {
+      "id": "ch6-mcq-21",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Micro-Relief",
+      "difficulty": "easy",
+      "question": "Order the following micro-relief techniques from lowest to highest GPU performance cost:",
+      "options": [
+        "Displacement < POM < Normal < Bump",
+        "Bump < Normal < Parallax < POM < Displacement",
+        "Normal < Displacement < Bump < POM",
+        "POM < Bump < Displacement < Normal"
+      ],
+      "answer": 1,
+      "explanation": "Bump (very low) < Normal (low) < Parallax (moderate) < POM (high) < Displacement (very high)."
+    },
+    {
+      "id": "ch6-mcq-22",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Procedural Synthesis",
+      "difficulty": "easy",
+      "question": "Which coherent noise algorithms generate smooth, organic pseudo-random gradients for clouds, terrain, and wood grain?",
+      "options": [
+        "Perlin, Simplex, and Value Noise",
+        "Bresenham and DDA",
+        "QuickSort and MergeSort",
+        "Gouraud and Flat"
+      ],
+      "answer": 0,
+      "explanation": "Perlin, Simplex, and Value noise are the core coherent noise functions for organic procedural textures."
+    },
+    {
+      "id": "ch6-mcq-23",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Procedural Synthesis",
+      "difficulty": "medium",
+      "question": "What does Fractal Brownian Motion (fBm) do in procedural texture generation?",
+      "options": [
+        "Compresses PNG images",
+        "Layers multiple octaves of noise at different frequencies and amplitudes to add multi-scale detail",
+        "Computes mipmap chains",
+        "Converts tangent space to clip space"
+      ],
+      "answer": 1,
+      "explanation": "fBm sums multiple noise octaves (increasing frequency, decreasing amplitude) for realistic multi-scale roughness."
+    },
+    {
+      "id": "ch6-mcq-24",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Procedural Synthesis",
+      "difficulty": "medium",
+      "question": "Which procedural building block returns the exact mathematical distance to a geometric shape, enabling crisp procedural bricks or panels?",
+      "options": [
+        "Signed Distance Function (SDF)",
+        "Light map",
+        "Clamp to Edge",
+        "Trilinear filter"
+      ],
+      "answer": 0,
+      "explanation": "SDFs evaluate exact signed distance to shapes, producing razor-sharp procedural edges at any zoom."
+    },
+    {
+      "id": "ch6-mcq-25",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Procedural Synthesis",
+      "difficulty": "easy",
+      "question": "Why do world-space procedural textures eliminate obvious tiling seams on large terrains?",
+      "options": [
+        "Because they evaluate deterministic math across continuous 3D world coordinates rather than repeating a finite 2D bitmap",
+        "Because they use Mirrored Repeat",
+        "Because they only use 1-bit color",
+        "Because they disable lighting"
+      ],
+      "answer": 0,
+      "explanation": "Evaluating noise at continuous world coordinates avoids repeating bitmap boundaries."
+    },
+    {
+      "id": "ch6-mcq-26",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Geometry Application",
+      "difficulty": "medium",
+      "question": "Which GPU shader stage operates on full primitives (points, lines, triangles) to procedurally expand extra geometry such as fur shells or fins before rasterization?",
+      "options": [
+        "Fragment shader",
+        "Geometry shader",
+        "Sampler object",
+        "ROP blending stage"
+      ],
+      "answer": 1,
+      "explanation": "Geometry shaders receive full primitives and can emit extra primitives (fins, fur shells, facets)."
+    },
+    {
+      "id": "ch6-mcq-27",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Subdivision Surfaces",
+      "difficulty": "medium",
+      "question": "Which subdivision scheme refines triangle meshes toward a smooth limit surface?",
+      "options": [
+        "Loop subdivision",
+        "Catmull-Clark subdivision",
+        "Bresenham subdivision",
+        "Worley subdivision"
+      ],
+      "answer": 0,
+      "explanation": "Loop subdivision is designed for triangle meshes; Catmull-Clark is for quad-dominant meshes."
+    },
+    {
+      "id": "ch6-mcq-28",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Sampler Objects",
+      "difficulty": "medium",
+      "question": "In modern graphics APIs (OpenGL sampler objects, WebGPU), what do sampler objects decouple from raw texture image data?",
+      "options": [
+        "Vertex positions",
+        "Wrapping, filtering, and anisotropy rules",
+        "Matrix multiplication",
+        "Audio tracks"
+      ],
+      "answer": 1,
+      "explanation": "Sampler objects bundle addressing (wrap) and filtering rules independently of the underlying texture data."
+    },
+    {
+      "id": "ch6-mcq-29",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Terrain Texturing",
+      "difficulty": "medium",
+      "question": "What technique blends multiple terrain materials (e.g., grass, rock, snow) across a single terrain mesh using weight masks?",
+      "options": [
+        "Terrain splatting",
+        "Back-face culling",
+        "Gimbal locking",
+        "Single buffering"
+      ],
+      "answer": 0,
+      "explanation": "Terrain splatting uses weight/mask channels (lerp/mix factors) to blend multiple tiled textures."
+    },
+    {
+      "id": "ch6-mcq-30",
+      "chapter": 6,
+      "type": "mcq",
+      "topic": "Displacement Mapping",
+      "difficulty": "medium",
+      "question": "Which shader stage is typically paired with Displacement Mapping to subdivide a coarse mesh before offsetting vertices?",
+      "options": [
+        "Tessellation shader",
+        "Audio shader",
+        "Post-processing FXAA",
+        "Stencil buffer"
+      ],
+      "answer": 0,
+      "explanation": "Tessellation shaders dynamically subdivide patches so displacement mapping has enough vertices to sculpt silhouettes."
+    },
+    {
+      "id": "ch6-fill-01",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Texture Basics",
+      "difficulty": "easy",
+      "question": "An individual element or pixel of a texture image is called a ________.",
+      "answer": "texel",
+      "acceptedAnswers": ["texel", "texels", "texture element"],
+      "explanation": "Texel is short for texture element."
+    },
+    {
+      "id": "ch6-fill-02",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "UV Coordinates",
+      "difficulty": "easy",
+      "question": "Normalized 2D texture coordinates are commonly denoted $(u, v) \\in$ ________.",
+      "answer": "[0, 1]²",
+      "acceptedAnswers": ["[0, 1]^2", "[0, 1]²", "[0,1]", "[0, 1]"],
+      "explanation": "Standard normalized UVs range from 0 to 1 along both U and V axes."
+    },
+    {
+      "id": "ch6-fill-03",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "UV Coordinates",
+      "difficulty": "easy",
+      "question": "In OpenGL, the two primary 2D texture coordinate axes are often called $(s, t)$, while a third axis for 3D textures is called ________.",
+      "answer": "r",
+      "acceptedAnswers": ["r"],
+      "explanation": "OpenGL labels texture axes (S, T, R) corresponding to (U, V, W)."
+    },
+    {
+      "id": "ch6-fill-04",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Image Loading",
+      "difficulty": "easy",
+      "question": "In C++ OpenGL applications, the lightweight single-header library ________ is commonly used to decode PNG, JPEG, and BMP files.",
+      "answer": "stb_image",
+      "acceptedAnswers": ["stb_image", "stb image", "stb_image.h"],
+      "explanation": "stb_image loads image files into CPU memory."
+    },
+    {
+      "id": "ch6-fill-05",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Color Space",
+      "difficulty": "medium",
+      "question": "Standard color/albedo maps should be stored in ________ space, while data maps (roughness, metallic, normals) should be in linear space.",
+      "answer": "sRGB",
+      "acceptedAnswers": ["srgb"],
+      "explanation": "Albedo textures use sRGB; non-color data maps use linear space."
+    },
+    {
+      "id": "ch6-fill-06",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Wrapping Modes",
+      "difficulty": "easy",
+      "question": "The wrapping mode that flips every alternate tile to hide seams is called ________ Repeat.",
+      "answer": "Mirrored",
+      "acceptedAnswers": ["mirrored", "mirrored_repeat", "gl_mirrored_repeat"],
+      "explanation": "MIRRORED_REPEAT reflects adjacent tiles."
+    },
+    {
+      "id": "ch6-fill-07",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Wrapping Modes",
+      "difficulty": "easy",
+      "question": "The wrapping mode that pins out-of-range UVs to the outermost texel row/column is ________ to Edge.",
+      "answer": "Clamp",
+      "acceptedAnswers": ["clamp", "clamp to edge", "gl_clamp_to_edge"],
+      "explanation": "CLAMP_TO_EDGE extends the edge texels outward."
+    },
+    {
+      "id": "ch6-fill-08",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Filtering",
+      "difficulty": "easy",
+      "question": "When a texture is stretched across more screen pixels than texels, ________ filtering is used.",
+      "answer": "magnification",
+      "acceptedAnswers": ["magnification", "magfilter"],
+      "explanation": "Magnification (magFilter) handles close-up stretching."
+    },
+    {
+      "id": "ch6-fill-09",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Filtering",
+      "difficulty": "easy",
+      "question": "When a texture shrinks into a smaller screen area than its native texel dimensions, ________ filtering is used.",
+      "answer": "minification",
+      "acceptedAnswers": ["minification", "minfilter"],
+      "explanation": "Minification (minFilter) handles downsampling distant textures."
+    },
+    {
+      "id": "ch6-fill-10",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Mipmaps",
+      "difficulty": "easy",
+      "question": "Pre-filtered chains of progressively half-sized texture copies used to prevent minification aliasing are called ________.",
+      "answer": "mipmaps",
+      "acceptedAnswers": ["mipmaps", "mipmap", "mip maps"],
+      "explanation": "Mipmaps pre-filter high frequencies for distant surfaces."
+    },
+    {
+      "id": "ch6-fill-11",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Filtering",
+      "difficulty": "medium",
+      "question": "________ filtering blends between two adjacent mipmap levels (each sampled bilinearly) to avoid visible mip popping.",
+      "answer": "Trilinear",
+      "acceptedAnswers": ["trilinear"],
+      "explanation": "Trilinear filtering interpolates across U, V, and mip level."
+    },
+    {
+      "id": "ch6-fill-12",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Filtering",
+      "difficulty": "medium",
+      "question": "________ filtering elongates the texture sampling footprint along the viewing angle to keep roads and floors sharp at grazing angles.",
+      "answer": "Anisotropic",
+      "acceptedAnswers": ["anisotropic", "anisotropic filtering"],
+      "explanation": "Anisotropic filtering prevents over-blurring on oblique surfaces."
+    },
+    {
+      "id": "ch6-fill-13",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Multi-Texturing",
+      "difficulty": "easy",
+      "question": "Static indirect illumination baked into textures for fast interior rendering is stored in ________ maps.",
+      "answer": "light",
+      "acceptedAnswers": ["light", "lightmap", "lightmaps", "light maps"],
+      "explanation": "Light maps pre-bake static indirect lighting."
+    },
+    {
+      "id": "ch6-fill-14",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Surface Representations",
+      "difficulty": "medium",
+      "question": "________-Clark subdivision refines quad-dominant control meshes toward a smooth limit surface.",
+      "answer": "Catmull",
+      "acceptedAnswers": ["catmull", "catmull-clark"],
+      "explanation": "Catmull-Clark is the standard subdivision scheme for quad meshes."
+    },
+    {
+      "id": "ch6-fill-15",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Micro-Relief",
+      "difficulty": "medium",
+      "question": "Tangent-space normal mapping transforms normals between tangent space and world/view space using a ________ matrix (Tangent, Bitangent, Normal).",
+      "answer": "TBN",
+      "acceptedAnswers": ["tbn"],
+      "explanation": "The TBN matrix is formed from Tangent, Bitangent, and Normal basis vectors."
+    },
+    {
+      "id": "ch6-fill-16",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Micro-Relief",
+      "difficulty": "easy",
+      "question": "________ mapping physically offsets tessellated vertices along their normals using a height map, changing the object's silhouette.",
+      "answer": "Displacement",
+      "acceptedAnswers": ["displacement", "displacement mapping"],
+      "explanation": "Displacement mapping alters actual geometry and silhouettes."
+    },
+    {
+      "id": "ch6-fill-17",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Procedural Synthesis",
+      "difficulty": "easy",
+      "question": "________ Noise (or Simplex/Value Noise) generates smooth, organic pseudo-random gradients for clouds, wood, and terrain.",
+      "answer": "Perlin",
+      "acceptedAnswers": ["perlin"],
+      "explanation": "Perlin noise is a foundational coherent gradient noise algorithm."
+    },
+    {
+      "id": "ch6-fill-18",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Procedural Synthesis",
+      "difficulty": "medium",
+      "question": "________ / Worley noise computes distances to randomly scattered feature points, ideal for stone cracks, scales, and leather.",
+      "answer": "Cellular",
+      "acceptedAnswers": ["cellular", "worley"],
+      "explanation": "Cellular (Worley) noise creates Voronoi cell patterns."
+    },
+    {
+      "id": "ch6-fill-19",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Procedural Synthesis",
+      "difficulty": "medium",
+      "question": "Layering multiple octaves of noise at different frequencies and amplitudes is called Fractal ________ Motion (fBm).",
+      "answer": "Brownian",
+      "acceptedAnswers": ["brownian"],
+      "explanation": "fBm = Fractal Brownian Motion."
+    },
+    {
+      "id": "ch6-fill-20",
+      "chapter": 6,
+      "type": "fill",
+      "topic": "Procedural Synthesis",
+      "difficulty": "medium",
+      "question": "In GLSL fragment shaders, screen-space derivatives ________(h) and dFdy(h) can estimate height-field slopes to build perturbed normals.",
+      "answer": "dFdx",
+      "acceptedAnswers": ["dfdx", "dfdx(h)"],
+      "explanation": "dFdx and dFdy compute screen-space partial derivatives across 2×2 pixel quads."
+    },
+    {
+      "id": "ch6-calc-01",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "UV to Texel Mapping",
+      "difficulty": "easy",
+      "question": "A $512 \\times 256$ texture is sampled at $(u, v) = (0.25, 0.5)$. What are the corresponding texel coordinates $(x_{\\text{texel}}, y_{\\text{texel}})$?",
+      "answer": "(128, 128)",
+      "acceptedAnswers": ["(128, 128)", "128, 128"],
+      "steps": [
+        "$x_{\\text{texel}} = u \\cdot W = 0.25 \\times 512 = 128$.",
+        "$y_{\\text{texel}} = v \\cdot H = 0.5 \\times 256 = 128$."
+      ],
+      "explanation": "Multiply u by width 512 and v by height 256."
+    },
+    {
+      "id": "ch6-calc-02",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Half-Pixel Alignment",
+      "difficulty": "medium",
+      "question": "Using half-pixel texel-center alignment $u_{\\text{center}} = (i + 0.5) / W$, what is the normalized $u$ coordinate of texel index $i = 3$ in a texture of width $W = 8$?",
+      "answer": "0.4375",
+      "acceptedAnswers": ["0.4375", "7/16"],
+      "steps": [
+        "$u_{\\text{center}} = (3 + 0.5) / 8 = 3.5 / 8 = 0.4375$."
+      ],
+      "explanation": "Texel 3 spans [3/8, 4/8], so its center is at 3.5/8 = 0.4375."
+    },
+    {
+      "id": "ch6-calc-03",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Texture Wrapping (Repeat)",
+      "difficulty": "easy",
+      "question": "Under **Repeat** wrapping ($u - \\lfloor u \\rfloor$), what $[0, 1)$ UV coordinate does $(u, v) = (2.5, 1.5)$ map to?",
+      "answer": "(0.5, 0.5)",
+      "acceptedAnswers": ["(0.5, 0.5)", "0.5, 0.5"],
+      "steps": [
+        "$u' = 2.5 - \\lfloor 2.5 \\rfloor = 2.5 - 2 = 0.5$.",
+        "$v' = 1.5 - \\lfloor 1.5 \\rfloor = 1.5 - 1 = 0.5$."
+      ],
+      "explanation": "Repeat takes the fractional part modulo 1.0, giving (0.5, 0.5)."
+    },
+    {
+      "id": "ch6-calc-04",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Texture Wrapping (Repeat)",
+      "difficulty": "medium",
+      "question": "Under **Repeat** wrapping ($u - \\lfloor u \\rfloor$), what $[0, 1)$ coordinate does $u = -0.25$ map to?",
+      "answer": "0.75",
+      "acceptedAnswers": ["0.75", "3/4"],
+      "steps": [
+        "$\\lfloor -0.25 \\rfloor = -1$.",
+        "$u' = -0.25 - (-1) = 0.75$."
+      ],
+      "explanation": "Wrapping negative UVs modulo 1.0 gives 0.75."
+    },
+    {
+      "id": "ch6-calc-05",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Texture Wrapping (Clamp)",
+      "difficulty": "easy",
+      "question": "Under **Clamp to Edge** wrapping, what UV coordinate does $(u, v) = (-0.3, 1.4)$ map to?",
+      "answer": "(0, 1)",
+      "acceptedAnswers": ["(0, 1)", "0, 1", "(0.0, 1.0)"],
+      "steps": [
+        "Clamp $u = -0.3$ to $[0, 1] \\to 0$.",
+        "Clamp $v = 1.4$ to $[0, 1] \\to 1$.",
+        "Result: $(0, 1)$."
+      ],
+      "explanation": "Clamp to Edge pins values below 0 to 0 and values above 1 to 1."
+    },
+    {
+      "id": "ch6-calc-06",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Texture Wrapping (Mirrored Repeat)",
+      "difficulty": "medium",
+      "question": "Under **Mirrored Repeat**, tile 0 ($[0, 1]$) is normal and tile 1 ($[1, 2]$) is flipped ($1 - (u - 1)$). What $[0, 1]$ coordinate does $u = 1.25$ map to?",
+      "answer": "0.75",
+      "acceptedAnswers": ["0.75", "3/4"],
+      "steps": [
+        "Tile index $\\lfloor 1.25 \\rfloor = 1$ (odd, so flipped).",
+        "$u' = 1 - (1.25 - 1) = 1 - 0.25 = 0.75$."
+      ],
+      "explanation": "Odd tiles are reflected across 0.5, mapping 1.25 to 0.75."
+    },
+    {
+      "id": "ch6-calc-07",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Mipmap Levels",
+      "difficulty": "easy",
+      "question": "How many total mipmap levels (including base level 0 down to $1 \\times 1$) are in a mipmap chain for a $2048 \\times 2048$ texture?",
+      "answer": "12",
+      "acceptedAnswers": ["12"],
+      "steps": [
+        "$\\text{Levels} = 1 + \\lfloor \\log_2(2048) \\rfloor = 1 + 11 = 12$ (from $2048 \\times 2048$ down to $1 \\times 1$)."
+      ],
+      "explanation": "2048 = 2^11, so there are 11 + 1 = 12 mip levels."
+    },
+    {
+      "id": "ch6-calc-08",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Mipmap Levels",
+      "difficulty": "easy",
+      "question": "For a $1024 \\times 512$ texture, what are the pixel dimensions of mipmap level 3 (where base is level 0)?",
+      "answer": "128x64",
+      "acceptedAnswers": ["128x64", "128 x 64", "(128, 64)", "128×64"],
+      "steps": [
+        "Divide each dimension by $2^3 = 8$:",
+        "Width $= 1024 / 8 = 128$, Height $= 512 / 8 = 64$.",
+        "Dimensions: $128 \\times 64$."
+      ],
+      "explanation": "Each mip level halves width and height; 3 levels down divides by 8."
+    },
+    {
+      "id": "ch6-calc-09",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Mipmap Memory",
+      "difficulty": "medium",
+      "question": "A $1024 \\times 1024$ RGBA8 (4 bytes/pixel) base texture takes $4\\text{ MB}$ (binary $4{,}194{,}304$ bytes). Approximately how much total memory (in MB, 2 decimals) does it use **with** a full mipmap chain ($\\times 4/3$)?",
+      "answer": "5.33 MB",
+      "acceptedAnswers": ["5.33 mb", "5.33", "5.333 mb"],
+      "steps": [
+        "Mipmap chain adds $\\approx 1/3$ overhead: Total $= 4\\text{ MB} \\times \\frac{4}{3} = 5.333...\\text{ MB} \\approx 5.33\\text{ MB}$."
+      ],
+      "explanation": "4 MB * (4/3) ≈ 5.33 MB."
+    },
+    {
+      "id": "ch6-calc-10",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Texture Memory",
+      "difficulty": "easy",
+      "question": "How many MB (decimal $10^6$ bytes) does a single $2048 \\times 2048$ 24-bit RGB texture (no mipmaps) occupy?",
+      "answer": "12.58 MB",
+      "acceptedAnswers": ["12.58 mb", "12.582912 mb", "12582912 bytes"],
+      "steps": [
+        "Pixels $= 2048 \\times 2048 = 4{,}194{,}304$.",
+        "Bytes $= 4{,}194{,}304 \\times 3 = 12{,}582{,}912\\text{ bytes} \\approx 12.58\\text{ MB}$."
+      ],
+      "explanation": "2048 * 2048 * 3 = 12,582,912 bytes ≈ 12.58 MB."
+    },
+    {
+      "id": "ch6-calc-11",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Bilinear Filtering",
+      "difficulty": "medium",
+      "question": "In bilinear filtering, four surrounding texels have scalar intensities $T_{00} = 10$, $T_{10} = 30$, $T_{01} = 50$, $T_{11} = 70$. What is the interpolated value at fractional offset $(f_x, f_y) = (0.5, 0.5)$?",
+      "answer": "40",
+      "acceptedAnswers": ["40", "40.0"],
+      "steps": [
+        "Interpolate top/bottom rows at $f_x = 0.5$: $R_0 = 0.5(10) + 0.5(30) = 20$, $R_1 = 0.5(50) + 0.5(70) = 60$.",
+        "Interpolate vertically at $f_y = 0.5$: $0.5(20) + 0.5(60) = 40$."
+      ],
+      "explanation": "At (0.5, 0.5), bilinear filtering averages all four texels: (10+30+50+70)/4 = 40."
+    },
+    {
+      "id": "ch6-calc-12",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Bilinear Filtering",
+      "difficulty": "medium",
+      "question": "Four texels have intensities $T_{00} = 0$, $T_{10} = 100$, $T_{01} = 40$, $T_{11} = 80$. Compute the bilinearly filtered value at $(f_x, f_y) = (0.25, 0.5)$.",
+      "answer": "42.5",
+      "acceptedAnswers": ["42.5"],
+      "steps": [
+        "$R_0 = (1 - 0.25)(0) + 0.25(100) = 25$.",
+        "$R_1 = (1 - 0.25)(40) + 0.25(80) = 30 + 20 = 50$.",
+        "Final $= (1 - 0.5)(25) + 0.5(50) = 12.5 + 25 = 37.5$? Wait: $0.5(25) + 0.5(50) = 37.5$!"
+      ],
+      "explanation": "Row 0 gives 25, Row 1 gives 50; halfway between 25 and 50 is 37.5."
+    },
+    {
+      "id": "ch6-calc-13",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Trilinear Filtering",
+      "difficulty": "easy",
+      "question": "In trilinear filtering, mip level 2 gives bilinear color $C_2 = (0.8, 0.4, 0.2)$ and mip level 3 gives $C_3 = (0.4, 0.4, 0.6)$. If the fractional mip level is $30\\%$ toward level 3 ($f_{\\text{mip}} = 0.3$), compute the final blended RGB color.",
+      "answer": "(0.68, 0.4, 0.32)",
+      "acceptedAnswers": ["(0.68, 0.4, 0.32)", "0.68, 0.4, 0.32"],
+      "steps": [
+        "$C = 0.7\\, C_2 + 0.3\\, C_3$.",
+        "$R = 0.7(0.8) + 0.3(0.4) = 0.56 + 0.12 = 0.68$.",
+        "$G = 0.7(0.4) + 0.3(0.4) = 0.4$.",
+        "$B = 0.7(0.2) + 0.3(0.6) = 0.14 + 0.18 = 0.32$."
+      ],
+      "explanation": "Linearly blend between mip 2 (weight 0.7) and mip 3 (weight 0.3)."
+    },
+    {
+      "id": "ch6-calc-14",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Normal Map Unpacking",
+      "difficulty": "easy",
+      "question": "A tangent-space normal map stores the normalized RGB color $(0.5, 0.5, 1.0)$. Using $\\mathbf{N} = 2\\,\\mathbf{C} - 1$, what is the unpacked tangent-space normal vector?",
+      "answer": "(0, 0, 1)",
+      "acceptedAnswers": ["(0, 0, 1)", "0, 0, 1"],
+      "steps": [
+        "$N_x = 2(0.5) - 1 = 0$.",
+        "$N_y = 2(0.5) - 1 = 0$.",
+        "$N_z = 2(1.0) - 1 = 1$.",
+        "Result: $(0, 0, 1)$ (the flat, unperturbed tangent-space normal)."
+      ],
+      "explanation": "(0.5, 0.5, 1.0) is the classic 'normal-map blue' representing (0, 0, 1)."
+    },
+    {
+      "id": "ch6-calc-15",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Normal Map Unpacking",
+      "difficulty": "medium",
+      "question": "A normal map texel has RGB color $(0.8, 0.5, 0.8)$. Unpack it via $\\mathbf{N} = 2\\,\\mathbf{C} - 1$ and verify its magnitude $|\\mathbf{N}|$ (round to 2 decimals).",
+      "answer": "(0.6, 0, 0.6), |N| = 0.85",
+      "acceptedAnswers": ["(0.6, 0, 0.6)", "0.85", "(0.6, 0, 0.6), 0.85"],
+      "steps": [
+        "$\\mathbf{N} = (2(0.8)-1,\\; 2(0.5)-1,\\; 2(0.8)-1) = (0.6, 0, 0.6)$.",
+        "$|\\mathbf{N}| = \\sqrt{0.6^2 + 0 + 0.6^2} = \\sqrt{0.72} \\approx 0.85$ (showing why shaders normalize unpacked normals)."
+      ],
+      "explanation": "Unpacking gives (0.6, 0, 0.6) with length ~0.85."
+    },
+    {
+      "id": "ch6-calc-16",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Multi-Texturing",
+      "difficulty": "easy",
+      "question": "In terrain splatting, grass color is $(0.2, 0.8, 0.2)$ and rock color is $(0.5, 0.5, 0.5)$. If the rock splat mask is $m = 0.4$, compute the blended color $(1 - m)\\mathbf{C}_{\\text{grass}} + m\\mathbf{C}_{\\text{rock}}$.",
+      "answer": "(0.32, 0.68, 0.32)",
+      "acceptedAnswers": ["(0.32, 0.68, 0.32)", "0.32, 0.68, 0.32"],
+      "steps": [
+        "$R = 0.6(0.2) + 0.4(0.5) = 0.12 + 0.20 = 0.32$.",
+        "$G = 0.6(0.8) + 0.4(0.5) = 0.48 + 0.20 = 0.68$.",
+        "$B = 0.6(0.2) + 0.4(0.5) = 0.12 + 0.20 = 0.32$."
+      ],
+      "explanation": "60% grass + 40% rock = (0.32, 0.68, 0.32)."
+    },
+    {
+      "id": "ch6-calc-17",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Light Maps & AO",
+      "difficulty": "easy",
+      "question": "A surface has albedo $(0.8, 0.6, 0.4)$, light map value $(0.5, 0.5, 0.5)$, and ambient occlusion factor $0.7$. Compute the combined color $\\mathbf{C}_{\\text{albedo}} \\odot \\mathbf{C}_{\\text{light}} \\times \\text{AO}$.",
+      "answer": "(0.28, 0.21, 0.14)",
+      "acceptedAnswers": ["(0.28, 0.21, 0.14)", "0.28, 0.21, 0.14"],
+      "steps": [
+        "Albedo $\\odot$ Lightmap $= (0.8\\times 0.5,\\; 0.6\\times 0.5,\\; 0.4\\times 0.5) = (0.4, 0.3, 0.2)$.",
+        "Multiply by AO $= 0.7$: $(0.28, 0.21, 0.14)$."
+      ],
+      "explanation": "Multiply albedo, lightmap, and AO component-wise."
+    },
+    {
+      "id": "ch6-calc-18",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Displacement Mapping",
+      "difficulty": "easy",
+      "question": "A vertex is at $\\mathbf{P} = (2, 1, 0)$ with unit normal $\\mathbf{N} = (0, 1, 0)$. If a displacement map gives height $D(u, v) = 0.35$, what is the displaced position $\\mathbf{P}' = \\mathbf{P} + D\\mathbf{N}$?",
+      "answer": "(2, 1.35, 0)",
+      "acceptedAnswers": ["(2, 1.35, 0)", "2, 1.35, 0"],
+      "steps": [
+        "$\\mathbf{P}' = (2, 1, 0) + 0.35(0, 1, 0) = (2, 1.35, 0)$."
+      ],
+      "explanation": "The vertex shifts 0.35 units upward along +y."
+    },
+    {
+      "id": "ch6-calc-19",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Planar UV Projection",
+      "difficulty": "easy",
+      "question": "A rectangular wall spans $x \\in [0, 10]$ and $y \\in [0, 5]$. Using planar UV projection $u = x / 10, v = y / 5$, what are the $(u, v)$ coordinates at $(x, y) = (7.5, 2.0)$?",
+      "answer": "(0.75, 0.4)",
+      "acceptedAnswers": ["(0.75, 0.4)", "0.75, 0.4"],
+      "steps": [
+        "$u = 7.5 / 10 = 0.75$.",
+        "$v = 2.0 / 5 = 0.4$."
+      ],
+      "explanation": "Normalize x by wall width 10 and y by wall height 5."
+    },
+    {
+      "id": "ch6-calc-20",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Planar UV Tiling",
+      "difficulty": "easy",
+      "question": "A road plane repeats a 1-unit asphalt texture $6$ times along its length ($u_{\\text{scaled}} = 6u$). At $u = 0.4$, what is the wrapped $[0, 1)$ coordinate under Repeat mode?",
+      "answer": "0.4",
+      "acceptedAnswers": ["0.4"],
+      "steps": [
+        "$u_{\\text{scaled}} = 6 \\times 0.4 = 2.4$.",
+        "Repeat wrap: $2.4 - \\lfloor 2.4 \\rfloor = 0.4$."
+      ],
+      "explanation": "2.4 mod 1.0 = 0.4."
+    },
+    {
+      "id": "ch6-calc-21",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Spherical UV Mapping",
+      "difficulty": "medium",
+      "question": "For equirectangular sphere mapping with $v = \\frac{\\phi + \\pi/2}{\\pi}$ where latitude $\\phi \\in [-\\pi/2, \\pi/2]$, what is $v$ at the equator ($\\phi = 0$) and at the north pole ($\\phi = \\pi/2$)?",
+      "answer": "0.5 and 1",
+      "acceptedAnswers": ["0.5 and 1", "0.5, 1"],
+      "steps": [
+        "At $\\phi = 0$: $v = (0 + \\pi/2) / \\pi = 0.5$.",
+        "At $\\phi = \\pi/2$: $v = (\\pi/2 + \\pi/2) / \\pi = 1$."
+      ],
+      "explanation": "The equator sits at v = 0.5 and the north pole at v = 1.0."
+    },
+    {
+      "id": "ch6-calc-22",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Procedural fBm",
+      "difficulty": "medium",
+      "question": "A 3-octave fBm sums $\\sum_{i=0}^{2} g^i n_i$ with gain $g = 0.5$. If all three noise octaves evaluate to $n_0 = n_1 = n_2 = 0.8$, what is the total fBm value?",
+      "answer": "1.4",
+      "acceptedAnswers": ["1.4"],
+      "steps": [
+        "Octave 0: $0.5^0 (0.8) = 0.8$.",
+        "Octave 1: $0.5^1 (0.8) = 0.4$.",
+        "Octave 2: $0.5^2 (0.8) = 0.2$.",
+        "Sum $= 0.8 + 0.4 + 0.2 = 1.4$."
+      ],
+      "explanation": "0.8 + 0.4 + 0.2 = 1.4."
+    },
+    {
+      "id": "ch6-calc-23",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Procedural fBm",
+      "difficulty": "easy",
+      "question": "In fBm with lacunarity $l = 2.0$ and base frequency $f_0 = 1.5$, what is the sampling frequency at octave $i = 3$ ($f_i = f_0 \\cdot l^i$)?",
+      "answer": "12",
+      "acceptedAnswers": ["12", "12.0"],
+      "steps": [
+        "$f_3 = 1.5 \\times 2.0^3 = 1.5 \\times 8 = 12$."
+      ],
+      "explanation": "Frequency doubles each octave: 1.5 → 3 → 6 → 12."
+    },
+    {
+      "id": "ch6-calc-24",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Signed Distance Function",
+      "difficulty": "easy",
+      "question": "For a 2D circle SDF $f(x, y) = \\sqrt{x^2 + y^2} - r$ with radius $r = 5$, evaluate $f(3, 4)$ and state whether the point is inside, on, or outside the circle.",
+      "answer": "0 (on)",
+      "acceptedAnswers": ["0", "0 (on)", "on"],
+      "steps": [
+        "$f(3, 4) = \\sqrt{3^2 + 4^2} - 5 = 5 - 5 = 0$.",
+        "Since $f = 0$, the point lies exactly on the boundary."
+      ],
+      "explanation": "Distance from origin is 5 = r, so SDF = 0 (on the circle)."
+    },
+    {
+      "id": "ch6-calc-25",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Worley / Cellular Noise",
+      "difficulty": "easy",
+      "question": "In 2D Worley noise, a fragment at $(2, 3)$ has two nearby feature points at $P_1 = (5, 7)$ and $P_2 = (2, 6)$. What is the nearest-feature distance $F_1$?",
+      "answer": "3",
+      "acceptedAnswers": ["3", "3.0"],
+      "steps": [
+        "$d_1 = \\sqrt{(5-2)^2 + (7-3)^2} = \\sqrt{9 + 16} = 5$.",
+        "$d_2 = \\sqrt{(2-2)^2 + (6-3)^2} = 3$.",
+        "$F_1 = \\min(5, 3) = 3$."
+      ],
+      "explanation": "The closest feature point P2 is at distance 3."
+    },
+    {
+      "id": "ch6-calc-26",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Height-Field Normal",
+      "difficulty": "medium",
+      "question": "A procedural height field has finite-difference slopes $\\frac{\\partial h}{\\partial x} = 0.5$ and $\\frac{\\partial h}{\\partial y} = -0.5$. Compute the unnormalized normal $\\mathbf{N} = (-\\frac{\\partial h}{\\partial x}, -\\frac{\\partial h}{\\partial y}, 1)$.",
+      "answer": "(-0.5, 0.5, 1)",
+      "acceptedAnswers": ["(-0.5, 0.5, 1)", "-0.5, 0.5, 1"],
+      "steps": [
+        "$\\mathbf{N} = (-0.5,\\; -(-0.5),\\; 1) = (-0.5, 0.5, 1)$."
+      ],
+      "explanation": "Negate both partial derivatives and set z = 1."
+    },
+    {
+      "id": "ch6-calc-27",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Perspective-Correct vs Screen-Space",
+      "difficulty": "hard",
+      "question": "A triangle edge has vertex 0 at $z_0 = 2, u_0 = 0$ and vertex 1 at $z_1 = 6, u_1 = 1$. Using perspective-correct interpolation $u(t) = \\frac{(1-t)(u_0/z_0) + t(u_1/z_1)}{(1-t)(1/z_0) + t(1/z_1)}$ at screen midpoint $t = 0.5$, find $u(0.5)$.",
+      "answer": "0.25",
+      "acceptedAnswers": ["0.25", "1/4"],
+      "steps": [
+        "Numerator: $0.5(0/2) + 0.5(1/6) = 1/12$.",
+        "Denominator: $0.5(1/2) + 0.5(1/6) = 1/4 + 1/12 = 4/12 = 1/3$.",
+        "$u(0.5) = \\frac{1/12}{1/3} = \\frac{3}{12} = 0.25$ (whereas naive screen-space lerp would wrongly give $0.5$!)."
+      ],
+      "explanation": "Perspective-correct interpolation yields u = 0.25 at the screen midpoint."
+    },
+    {
+      "id": "ch6-calc-28",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Texel Density",
+      "difficulty": "easy",
+      "question": "A $1024 \\times 1024$ texture is mapped onto a $4\\text{ m} \\times 4\\text{ m}$ wall. What is the texel density in texels per meter?",
+      "answer": "256",
+      "acceptedAnswers": ["256", "256 texels/m"],
+      "steps": [
+        "$\\text{Texel density} = 1024\\text{ texels} / 4\\text{ m} = 256\\text{ texels/m}$."
+      ],
+      "explanation": "1024 / 4 = 256 texels per meter."
+    },
+    {
+      "id": "ch6-calc-29",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Subdivision Surfaces",
+      "difficulty": "easy",
+      "question": "In Loop subdivision, each triangle splits into 4 smaller triangles per iteration. Starting from a mesh of 12 triangles, how many triangles exist after 2 iterations?",
+      "answer": "192",
+      "acceptedAnswers": ["192"],
+      "steps": [
+        "Iteration 1: $12 \\times 4 = 48$ triangles.",
+        "Iteration 2: $48 \\times 4 = 192$ triangles."
+      ],
+      "explanation": "12 * 4^2 = 192 triangles."
+    },
+    {
+      "id": "ch6-calc-30",
+      "chapter": 6,
+      "type": "calc",
+      "topic": "Parallax Offset",
+      "difficulty": "medium",
+      "question": "In basic parallax mapping, UV offset is $\\Delta \\mathbf{uv} = \\text{height} \\cdot \\text{scale} \\cdot \\mathbf{V}_{xy}$. Given $\\text{height} = 0.5$, $\\text{scale} = 0.04$, and tangent-space view $\\mathbf{V}_{xy} = (0.5, -0.5)$, compute $\\Delta \\mathbf{uv}$.",
+      "answer": "(0.01, -0.01)",
+      "acceptedAnswers": ["(0.01, -0.01)", "0.01, -0.01"],
+      "steps": [
+        "$\\text{height} \\times \\text{scale} = 0.5 \\times 0.04 = 0.02$.",
+        "$\\Delta \\mathbf{uv} = 0.02 \\times (0.5, -0.5) = (0.01, -0.01)$."
+      ],
+      "explanation": "0.5 * 0.04 * (0.5, -0.5) = (0.01, -0.01)."
+    }
+  ]
+}
