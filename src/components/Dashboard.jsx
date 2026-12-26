@@ -28,12 +28,12 @@ export default function Dashboard({
       return shuffled.slice(0, 10);
     });
     onStartQuiz({
-      title: "Full Exit Exam Simulation (50 Questions)",
-      subtitle: "10 questions from each of Chapters 1–5",
+      title: "Full Exit Exam Simulation (60 Questions)",
+      subtitle: "10 questions from each of Chapters 1–6",
       chapterId: "mixed",
       mode: "exam",
       questions: selected,
-      timeLimitSec: 50 * 60,
+      timeLimitSec: 60 * 60,
     });
   };
 
@@ -78,10 +78,10 @@ export default function Dashboard({
             Computer Graphics Exit Exam Prep
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Master Graphics Systems, Math, Rasterization, OpenGL &amp; Lighting
+            Master Graphics Systems, Math, Rasterization, OpenGL, Lighting &amp; Textures
           </h1>
           <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-            500 exam-grade questions grounded directly in your Chapters 1–5
+            600 exam-grade questions grounded directly in your Chapters 1–6
             lecture notes plus the 12-experiment Lab Manual. Practice with
             step-by-step worked solutions or test yourself under timed exam
             conditions.
@@ -92,7 +92,7 @@ export default function Dashboard({
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-md shadow-indigo-500/20 transition-all"
             >
               <Play className="w-4 h-4" />
-              Start 50-Q Mock Exit Exam
+              Start 60-Q Mock Exit Exam
             </button>
             {(global.bookmarkCount > 0 || global.missedCount > 0) && (
               <button
@@ -191,7 +191,7 @@ export default function Dashboard({
 
       <div>
         <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4">
-          Chapters 1–5 &amp; Lab Manual
+          Chapters 1–6 &amp; Lab Manual
         </h2>
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {chapters.map((ch) => {
